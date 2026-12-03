@@ -248,12 +248,12 @@ fun SyringeControlCard(
     modifier =
       modifier
         .fillMaxWidth()
-        .border(1.dp, statusColor.copy(alpha = 0.55f), RoundedCornerShape(20.dp)),
-    shape = RoundedCornerShape(20.dp),
+        .border(1.dp, statusColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
+    shape = RoundedCornerShape(16.dp),
     color = SurgicalSurface.copy(alpha = 0.94f),
     tonalElevation = 6.dp,
   ) {
-    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -262,7 +262,7 @@ fun SyringeControlCard(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
           Box(
             modifier =
-              Modifier.size(32.dp)
+              Modifier.size(26.dp)
                 .clip(CircleShape)
                 .background(statusColor.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
@@ -277,13 +277,13 @@ fun SyringeControlCard(
                 },
               contentDescription = "وضعیت سرنگ",
               tint = statusColor,
-              modifier = Modifier.size(18.dp),
+              modifier = Modifier.size(15.dp),
             )
           }
-          Spacer(modifier = Modifier.width(8.dp))
+          Spacer(modifier = Modifier.width(6.dp))
           Column {
             Text(
-              text = syringeState.matchedVeinNameFa ?: "شبیه‌ساز سرنگ و آنژیوکت (سوزن را بکشید)",
+              text = syringeState.matchedVeinNameFa ?: "شبیه‌ساز سرنگ (سوزن را بکشید)",
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
               color = statusColor,
@@ -291,7 +291,7 @@ fun SyringeControlCard(
             )
             Text(
               text = syringeState.feedbackMessageFa,
-              style = MaterialTheme.typography.bodyMedium,
+              style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.onSurface,
               maxLines = 2,
             )

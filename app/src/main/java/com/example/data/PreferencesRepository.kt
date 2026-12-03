@@ -27,6 +27,8 @@ class PreferencesRepository(private val context: Context) {
     val VEIN_WIDTH = floatPreferencesKey("vein_width")
     val PROMINENCE = floatPreferencesKey("prominence")
     val SKIN_TRANSPARENCY = floatPreferencesKey("skin_transparency")
+    val HAND_SHADOW_CLARITY = floatPreferencesKey("hand_shadow_clarity")
+    val SHOW_HAND_CONTOUR = booleanPreferencesKey("show_hand_contour")
     val LIGHT_INTENSITY = floatPreferencesKey("light_intensity")
     val LIGHTING_ENV = stringPreferencesKey("lighting_env")
     val BASE_STYLE = stringPreferencesKey("base_style")
@@ -50,9 +52,11 @@ class PreferencesRepository(private val context: Context) {
           prefs[Keys.VEIN_COLOR]?.let { runCatching { VeinColorPreset.valueOf(it) }.getOrNull() }
             ?: VeinColorPreset.CLINICAL_CYAN,
         veinWidthScale = prefs[Keys.VEIN_WIDTH] ?: 1.15f,
-        prominenceIntensity = prefs[Keys.PROMINENCE] ?: 0.82f,
-        skinTransparency = prefs[Keys.SKIN_TRANSPARENCY] ?: 0.52f,
-        lightIntensity = prefs[Keys.LIGHT_INTENSITY] ?: 0.85f,
+        prominenceIntensity = prefs[Keys.PROMINENCE] ?: 0.84f,
+        skinTransparency = prefs[Keys.SKIN_TRANSPARENCY] ?: 0.50f,
+        handShadowClarity = prefs[Keys.HAND_SHADOW_CLARITY] ?: 0.78f,
+        showHandContour = prefs[Keys.SHOW_HAND_CONTOUR] ?: true,
+        lightIntensity = prefs[Keys.LIGHT_INTENSITY] ?: 0.90f,
         lightingEnvironment =
           prefs[Keys.LIGHTING_ENV]?.let {
             runCatching { LightingEnvironment.valueOf(it) }.getOrNull()
@@ -66,7 +70,7 @@ class PreferencesRepository(private val context: Context) {
             runCatching { AnatomySection.valueOf(it) }.getOrNull()
           } ?: AnatomySection.FULL_ARM,
         showMuscleLayer = prefs[Keys.SHOW_MUSCLES] ?: false,
-        showDeepVessels = prefs[Keys.SHOW_DEEP] ?: false,
+        showDeepVessels = prefs[Keys.SHOW_DEEP] ?: true,
         emphasizeTargetVeins = prefs[Keys.EMPHASIZE_VEINS] ?: true,
         showAnatomicalLabels = prefs[Keys.SHOW_LABELS] ?: true,
         showIvMarkers = prefs[Keys.SHOW_IV_MARKERS] ?: true,
@@ -87,6 +91,8 @@ class PreferencesRepository(private val context: Context) {
       prefs[Keys.VEIN_WIDTH] = settings.veinWidthScale
       prefs[Keys.PROMINENCE] = settings.prominenceIntensity
       prefs[Keys.SKIN_TRANSPARENCY] = settings.skinTransparency
+      prefs[Keys.HAND_SHADOW_CLARITY] = settings.handShadowClarity
+      prefs[Keys.SHOW_HAND_CONTOUR] = settings.showHandContour
       prefs[Keys.LIGHT_INTENSITY] = settings.lightIntensity
       prefs[Keys.LIGHTING_ENV] = settings.lightingEnvironment.name
       prefs[Keys.BASE_STYLE] = settings.baseAnatomyStyle.name

@@ -5,29 +5,43 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.ViewInAr
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -41,6 +55,7 @@ import com.example.ui.screens.ArCameraScreen
 import com.example.ui.screens.IvTrainingScreen
 import com.example.ui.screens.VrHeadsetScreen
 import com.example.ui.theme.BiometricCyan
+import com.example.ui.theme.BorderSubtle
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.RagBinTheme
 import com.example.ui.theme.SurgicalSurface
@@ -81,7 +96,7 @@ fun RagBinRootApp(
 ) {
   val navController = rememberNavController()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
-  val currentRoute = navBackStackEntry?.destination?.route ?: AppRoutes.ROUTE_3D_ANATOMY
+  val currentRoute = navBackStackEntry?.destination?.route ?: AppRoutes.ROUTE_AR_CAMERA
 
   val tabs =
     listOf(
@@ -107,45 +122,58 @@ fun RagBinRootApp(
     contentWindowInsets = WindowInsets(0, 0, 0, 0),
     bottomBar = {
       if (!isVrFullScreen) {
-        NavigationBar(
-          containerColor = SurgicalSurface,
-          windowInsets = WindowInsets.navigationBars,
+        Surface(
+          color = SurgicalSurface,
+          tonalElevation = 6.dp,
         ) {
-          tabs.forEach { tab ->
-            val selected = currentRoute == tab.route
-            NavigationBarItem(
-              selected = selected,
-              onClick = { navigateToTab(tab.route) },
-              modifier = Modifier.testTag(tab.testTag),
-              icon = {
-                if (tab.icon != null) {
-                  Icon(
-                    imageVector = tab.icon,
-                    contentDescription = stringResource(tab.labelRes),
-                  )
-                } else if (tab.drawableRes != null) {
-                  Icon(
-                    painter = painterResource(tab.drawableRes),
-                    contentDescription = stringResource(tab.labelRes),
+          Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+            HorizontalDivider(color = BorderSubtle, thickness = 0.8.dp)
+            Row(
+              modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
+              horizontalArrangement = Arrangement.SpaceEvenly,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              tabs.forEach { tab ->
+                val selected = currentRoute == tab.route
+                val tint = if (selected) BiometricCyan else TextSecondary
+                Column(
+                  modifier =
+                    Modifier.weight(1f)
+                      .minimumInteractiveComponentSize()
+                      .clip(RoundedCornerShape(12.dp))
+                      .background(if (selected) SurgicalSurfaceElevated else SurgicalSurface)
+                      .clickable { navigateToTab(tab.route) }
+                      .padding(vertical = 4.dp)
+                      .testTag(tab.testTag),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.Center,
+                ) {
+                  if (tab.icon != null) {
+                    Icon(
+                      imageVector = tab.icon,
+                      contentDescription = stringResource(tab.labelRes),
+                      tint = tint,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  } else if (tab.drawableRes != null) {
+                    Icon(
+                      painter = painterResource(tab.drawableRes),
+                      contentDescription = stringResource(tab.labelRes),
+                      tint = tint,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  }
+                  Spacer(modifier = Modifier.height(2.dp))
+                  Text(
+                    text = stringResource(tab.labelRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    color = tint,
+                    maxLines = 1,
                   )
                 }
-              },
-              label = {
-                Text(
-                  text = stringResource(tab.labelRes),
-                  style = MaterialTheme.typography.labelMedium,
-                  maxLines = 1,
-                )
-              },
-              colors =
-                NavigationBarItemDefaults.colors(
-                  selectedIconColor = BiometricCyan,
-                  selectedTextColor = BiometricCyan,
-                  indicatorColor = SurgicalSurfaceElevated,
-                  unselectedIconColor = TextSecondary,
-                  unselectedTextColor = TextSecondary,
-                ),
-            )
+              }
+            }
           }
         }
       }

@@ -255,7 +255,7 @@ object AnatomyCatalog {
     add(
       VeinSegment(
         id = "radial_artery",
-        nameFa = "شریان رادیال (عمقی)",
+        nameFa = "شریان حیاتی رادیال",
         nameLatin = "Arteria radialis",
         region = ArmRegion.WRIST,
         category = VesselCategory.DEEP_ARTERY,
@@ -265,16 +265,18 @@ object AnatomyCatalog {
         diameterMm = 2.6f,
         clinicalNoteFa =
           "سرخرگ نبض‌دار سمت شست مچ دست؛ تزریق اشتباهی سرم در شریان باعث ایسکمی شدید و آسیب بافتی می‌شود.",
-        baseWidthWeight = 1.05f,
+        baseWidthWeight = 1.12f,
         points3D =
           listOf(
-            Vec3(-0.05f, -0.96f, 0.06f),
-            Vec3(-0.12f, -0.68f, 0.07f),
-            Vec3(-0.16f, -0.36f, 0.08f),
-            Vec3(-0.15f, -0.10f, 0.09f),
-            Vec3(-0.13f, 0.10f, 0.06f),
+            Vec3(-0.04f, -0.96f, 0.09f),
+            Vec3(-0.09f, -0.78f, 0.11f),
+            Vec3(-0.13f, -0.56f, 0.11f),
+            Vec3(-0.16f, -0.34f, 0.11f),
+            Vec3(-0.15f, -0.10f, 0.12f),
+            Vec3(-0.13f, 0.08f, 0.09f),
+            Vec3(-0.14f, 0.22f, 0.05f),
           ),
-        labelPointIndex = 3,
+        labelPointIndex = 4,
       )
     )
 
@@ -282,7 +284,7 @@ object AnatomyCatalog {
     add(
       VeinSegment(
         id = "ulnar_artery",
-        nameFa = "شریان اولنار (عمقی)",
+        nameFa = "شریان حیاتی اولنار",
         nameLatin = "Arteria ulnaris",
         region = ArmRegion.FOREARM_VOLAR,
         category = VesselCategory.DEEP_ARTERY,
@@ -292,14 +294,68 @@ object AnatomyCatalog {
         diameterMm = 2.5f,
         clinicalNoteFa =
           "سرخرگ عمقی سمت داخلی ساعد در مجاورت عصب اولنار؛ همیشه قبل از رگ‌گیری از نبود نبض اطمینان حاصل کنید.",
-        baseWidthWeight = 0.98f,
+        baseWidthWeight = 1.05f,
         points3D =
           listOf(
-            Vec3(0.03f, -0.96f, 0.05f),
-            Vec3(0.13f, -0.68f, 0.06f),
-            Vec3(0.15f, -0.36f, 0.07f),
-            Vec3(0.14f, -0.10f, 0.08f),
-            Vec3(0.12f, 0.08f, 0.06f),
+            Vec3(0.02f, -0.96f, 0.08f),
+            Vec3(0.09f, -0.76f, 0.09f),
+            Vec3(0.14f, -0.54f, 0.09f),
+            Vec3(0.15f, -0.32f, 0.10f),
+            Vec3(0.14f, -0.10f, 0.11f),
+            Vec3(0.12f, 0.08f, 0.09f),
+            Vec3(0.10f, 0.24f, 0.08f),
+          ),
+        labelPointIndex = 3,
+      )
+    )
+
+    // 11. Brachial Artery (Cubital Fossa bifurcation - Critical safety landmark)
+    add(
+      VeinSegment(
+        id = "brachial_artery",
+        nameFa = "شریان حیاتی براکیال",
+        nameLatin = "Arteria brachialis",
+        region = ArmRegion.FOREARM_VOLAR,
+        category = VesselCategory.DEEP_ARTERY,
+        suitability = IvSuitability.AVOID,
+        recommendedGauge = "منطقه حیاتی ممنوعه",
+        depthMm = 6.8f,
+        diameterMm = 3.8f,
+        clinicalNoteFa =
+          "شریان اصلی بازویی در عمق ورید مدین کوبیتال؛ در حفره آرنج به شریان رادیال و اولنار منشعب می‌شود.",
+        baseWidthWeight = 1.32f,
+        points3D =
+          listOf(
+            Vec3(-0.01f, -1.08f, 0.12f),
+            Vec3(-0.01f, -1.01f, 0.11f),
+            Vec3(-0.01f, -0.96f, 0.09f),
+          ),
+        labelPointIndex = 1,
+      )
+    )
+
+    // 12. Superficial Palmar Arterial Arch
+    add(
+      VeinSegment(
+        id = "palmar_arterial_arch",
+        nameFa = "قوس شریانی کف دست",
+        nameLatin = "Arcus palmaris superficialis",
+        region = ArmRegion.HAND_DORSAL,
+        category = VesselCategory.DEEP_ARTERY,
+        suitability = IvSuitability.AVOID,
+        recommendedGauge = "ممنوع برای سرم",
+        depthMm = 4.6f,
+        diameterMm = 2.1f,
+        clinicalNoteFa =
+          "قوس خون‌رسان کف دست و انگشتان؛ تغذیه شریانی انگشتان از این قوس انجام می‌شود.",
+        baseWidthWeight = 0.88f,
+        points3D =
+          listOf(
+            Vec3(-0.14f, 0.22f, 0.06f),
+            Vec3(-0.06f, 0.30f, 0.08f),
+            Vec3(0.02f, 0.31f, 0.08f),
+            Vec3(0.09f, 0.27f, 0.08f),
+            Vec3(0.11f, 0.18f, 0.08f),
           ),
         labelPointIndex = 2,
       )

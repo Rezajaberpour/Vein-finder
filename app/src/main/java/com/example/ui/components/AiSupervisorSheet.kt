@@ -22,17 +22,24 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.LocalHospital
 import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -50,9 +57,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ai.AiSupervisorUiState
+import com.example.ai.HealthcareAssessment
+import com.example.ai.PatientClinicalProfile
 import com.example.ui.theme.ArterialCrimson
 import com.example.ui.theme.BiometricCyan
 import com.example.ui.theme.BorderSubtle
+import com.example.ui.theme.ClinicalAmber
 import com.example.ui.theme.InfraredEmerald
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.SurgicalSurface
@@ -66,13 +76,19 @@ import kotlin.math.roundToInt
 @Composable
 fun AiSupervisorSheet(
   aiState: AiSupervisorUiState,
+  patientProfile: PatientClinicalProfile,
   isMuted: Boolean,
+  hasPersianVoice: Boolean,
   ttsStatusLabel: String,
   tracking: HandArmTrackingState,
   motion: MotionOrientation,
   activeSectionFa: String,
+  onSelectPatientProfile: (PatientClinicalProfile) -> Unit,
+  onRunHealthcareAssessment: () -> Unit,
   onAskAi: (String?) -> Unit,
   onSpeakText: (String) -> Unit,
+  onTestSpeaker: () -> Unit,
+  onInstallPersianVoice: () -> Unit,
   onToggleMute: () -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
@@ -106,26 +122,26 @@ fun AiSupervisorSheet(
             modifier =
               Modifier.size(36.dp)
                 .clip(CircleShape)
-                .background(BiometricCyan.copy(alpha = 0.16f)),
+                .background(InfraredEmerald.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
           ) {
             Icon(
-              imageVector = Icons.Rounded.AutoAwesome,
+              imageVector = Icons.Rounded.HealthAndSafety,
               contentDescription = null,
-              tint = BiometricCyan,
-              modifier = Modifier.size(20.dp),
+              tint = InfraredEmerald,
+              modifier = Modifier.size(21.dp),
             )
           }
           Spacer(modifier = Modifier.width(10.dp))
           Column {
             Text(
-              text = "ناظر هوشمند بالینی و اشکال‌زدایی",
+              text = "دستیار بالینی جمنای (پروتکل درمان)",
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.Bold,
               color = TextPrimary,
             )
             Text(
-              text = "نظارت بر رگ‌گیری، پیشنهاد گام بعدی و راهنمای صوتی",
+              text = "ارزیابی ایمنی INS/WHO، نظارت هوشمند و راهنمای صوتی",
               style = MaterialTheme.typography.labelMedium,
               color = BiometricCyan,
             )
@@ -165,37 +181,107 @@ fun AiSupervisorSheet(
 
       Spacer(modifier = Modifier.height(10.dp))
 
-      // Quick AI Supervision Prompt Chips
+      // Patient Clinical Profile Selector
+      Text(
+        text = "پروفایل بالینی بیمار (تطبیق سایز کاتتر و ایمنی):",
+        style = MaterialTheme.typography.labelMedium,
+        color = TextSecondary,
+      )
+      Spacer(modifier = Modifier.height(6.dp))
       Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        val quickPrompts =
-          listOf(
-            "نظارت کامل بر وضعیت فعلی و گام بعدی",
-            "اشکال‌زدایی زاویه و عمق سرنگ",
-            "بهترین رگ برای اتصال سرم در این بخش؟",
-            "بررسی خطرات شریانی و عصبی اطراف",
-          )
-        quickPrompts.forEach { prompt ->
-          AssistChip(
-            onClick = { onAskAi(prompt) },
-            label = { Text(prompt, style = MaterialTheme.typography.labelMedium) },
+        PatientClinicalProfile.entries.forEach { profile ->
+          val selected = patientProfile == profile
+          FilterChip(
+            selected = selected,
+            onClick = { onSelectPatientProfile(profile) },
+            leadingIcon = {
+              Icon(
+                imageVector = Icons.Rounded.LocalHospital,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+              )
+            },
+            label = { Text(profile.labelFa, style = MaterialTheme.typography.labelMedium) },
             colors =
-              AssistChipDefaults.assistChipColors(
-                containerColor = SurgicalSurfaceVariant,
-                labelColor = TextPrimary,
+              FilterChipDefaults.filterChipColors(
+                selectedContainerColor = InfraredEmerald.copy(alpha = 0.22f),
+                selectedLabelColor = InfraredEmerald,
               ),
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(8.dp))
+
+      // Action Buttons: Healthcare Structured Assessment + Quick Prompts
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Button(
+          onClick = onRunHealthcareAssessment,
+          modifier = Modifier.weight(1f).height(36.dp).testTag("run_healthcare_protocol_btn"),
+          contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = InfraredEmerald,
+              contentColor = ObsidianBg,
+            ),
+        ) {
+          Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, modifier = Modifier.size(15.dp))
+          Spacer(modifier = Modifier.width(4.dp))
+          Text("ارزیابی پروتکل درمان", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+        }
+        OutlinedButton(
+          onClick = { onAskAi("نظارت کامل بر وضعیت فعلی و گام بعدی") },
+          modifier = Modifier.weight(1f).height(36.dp).testTag("start_ai_supervision_btn"),
+          contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+        ) {
+          Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
+          Spacer(modifier = Modifier.width(4.dp))
+          Text("نظارت سریع", style = MaterialTheme.typography.labelLarge)
+        }
+      }
+
+      Spacer(modifier = Modifier.height(6.dp))
+
+      // Persian Voice Speaker Bar
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        AssistChip(
+          onClick = onTestSpeaker,
+          leadingIcon = {
+            Icon(
+              Icons.AutoMirrored.Rounded.VolumeUp,
+              contentDescription = null,
+              tint = InfraredEmerald,
+              modifier = Modifier.size(14.dp),
+            )
+          },
+          label = { Text("تست سخنگوی فارسی", style = MaterialTheme.typography.labelMedium) },
+          modifier = Modifier.testTag("test_persian_tts_btn"),
+        )
+        if (!hasPersianVoice) {
+          AssistChip(
+            onClick = onInstallPersianVoice,
+            label = { Text("نصب صدای فارسی گوشی", style = MaterialTheme.typography.labelMedium) },
+            modifier = Modifier.testTag("install_persian_tts_btn"),
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
 
       // AI Response Card
       Surface(
         shape = RoundedCornerShape(16.dp),
-        color = ObsidianBg.copy(alpha = 0.85f),
+        color = ObsidianBg.copy(alpha = 0.88f),
         border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth(),
       ) {
@@ -204,24 +290,10 @@ fun AiSupervisorSheet(
             is AiSupervisorUiState.Idle -> {
               Text(
                 text =
-                  "روی دکمه «تحلیل و نظارت هوشمند» بزنید تا ناظر بالینی وضعیت دست، رگ انتخابی، بخش فعال ($activeSectionFa) و سرنگ شما را بررسی و به صورت متنی و صوتی راهنمایی کند.",
+                  "پروفایل بیمار (${patientProfile.labelFa}) انتخاب شده است. دکمه «ارزیابی پروتکل درمان» را بزنید تا چک‌لیست استریل، سایز آنژیوکت، ایمنی شریانی و گام بعدی در بخش «$activeSectionFa» بررسی شود.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
               )
-              Spacer(modifier = Modifier.height(10.dp))
-              Button(
-                onClick = { onAskAi(null) },
-                modifier = Modifier.fillMaxWidth().testTag("start_ai_supervision_btn"),
-                colors =
-                  ButtonDefaults.buttonColors(
-                    containerColor = BiometricCyan,
-                    contentColor = ObsidianBg,
-                  ),
-              ) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("تحلیل و نظارت هوشمند انجام کار", fontWeight = FontWeight.Bold)
-              }
             }
             is AiSupervisorUiState.Loading -> {
               Row(
@@ -230,11 +302,11 @@ fun AiSupervisorSheet(
               ) {
                 CircularProgressIndicator(
                   modifier = Modifier.size(22.dp),
-                  color = BiometricCyan,
+                  color = InfraredEmerald,
                   strokeWidth = 2.5.dp,
                 )
                 Text(
-                  text = "در حال تحلیل آناتومی، وضعیت سرنگ و تصویر...",
+                  text = "در حال تحلیل بالینی بر اساس استانداردهای تزریقات (INS/WHO)...",
                   style = MaterialTheme.typography.bodyMedium,
                   color = BiometricCyan,
                 )
@@ -245,6 +317,16 @@ fun AiSupervisorSheet(
                 text = aiState.text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextPrimary,
+              )
+            }
+            is AiSupervisorUiState.StructuredSuccess -> {
+              HealthcareProtocolCard(
+                assessment = aiState.assessment,
+                onSpeak = {
+                  onSpeakText(
+                    "${aiState.assessment.safetyHeadlineFa}. ${aiState.assessment.recommendedVeinAndGaugeFa}. ${aiState.assessment.nextActionFa}"
+                  )
+                },
               )
             }
             is AiSupervisorUiState.Success -> {
@@ -274,13 +356,13 @@ fun AiSupervisorSheet(
             }
             is AiSupervisorUiState.Error -> {
               Text(
-                text = "خطا در ارتباط با ناظر هوشمند: ${aiState.message}",
+                text = "خطا در ارتباط با دستیار بالینی: ${aiState.message}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = ArterialCrimson,
               )
               Spacer(modifier = Modifier.height(8.dp))
               Button(
-                onClick = { onAskAi(null) },
+                onClick = onRunHealthcareAssessment,
                 colors =
                   ButtonDefaults.buttonColors(
                     containerColor = SurgicalSurfaceVariant,
@@ -305,7 +387,7 @@ fun AiSupervisorSheet(
         OutlinedTextField(
           value = customQuestion,
           onValueChange = { customQuestion = it },
-          placeholder = { Text("سوال بالینی خود را بپرسید...", style = MaterialTheme.typography.bodyMedium) },
+          placeholder = { Text("سوال پزشکی یا پرستاری خود را بپرسید...", style = MaterialTheme.typography.bodyMedium) },
           singleLine = true,
           modifier = Modifier.weight(1f).testTag("ai_question_input"),
           shape = RoundedCornerShape(14.dp),
@@ -323,7 +405,7 @@ fun AiSupervisorSheet(
               onAskAi(customQuestion.trim())
               customQuestion = ""
             } else {
-              onAskAi(null)
+              onRunHealthcareAssessment()
             }
           },
           modifier =
@@ -334,7 +416,7 @@ fun AiSupervisorSheet(
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.Send,
-            contentDescription = "ارسال به ناظر هوشمند",
+            contentDescription = "ارسال به دستیار بالینی",
             tint = ObsidianBg,
           )
         }
@@ -369,11 +451,124 @@ fun AiSupervisorSheet(
               else "در دسترس نیست",
             )
             DiagnosticRow("سیستم صوتی و TTS:", ttsStatusLabel)
+            DiagnosticRow("پروفایل بیمار:", patientProfile.labelFa)
             DiagnosticRow("بخش فعال:", activeSectionFa)
           }
         }
       }
       Spacer(modifier = Modifier.height(8.dp))
+    }
+  }
+}
+
+@Composable
+private fun HealthcareProtocolCard(
+  assessment: HealthcareAssessment,
+  onSpeak: () -> Unit,
+) {
+  val safetyColor =
+    when (assessment.safetyLevel) {
+      "SAFE_OPTIMAL" -> InfraredEmerald
+      "HIGH_RISK_STOP" -> ArterialCrimson
+      else -> ClinicalAmber
+    }
+
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Icon(
+        imageVector =
+          if (assessment.safetyLevel == "HIGH_RISK_STOP") Icons.Rounded.Warning
+          else Icons.Rounded.CheckCircle,
+        contentDescription = null,
+        tint = safetyColor,
+        modifier = Modifier.size(20.dp),
+      )
+      Text(
+        text = assessment.safetyHeadlineFa,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = safetyColor,
+      )
+    }
+
+    if (assessment.recommendedVeinAndGaugeFa.isNotBlank()) {
+      Text(
+        text = "انتخاب بالینی: ${assessment.recommendedVeinAndGaugeFa}",
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Bold,
+        color = BiometricCyan,
+      )
+    }
+
+    if (assessment.techniqueEvaluationFa.isNotBlank()) {
+      Text(
+        text = assessment.techniqueEvaluationFa,
+        style = MaterialTheme.typography.bodyMedium,
+        color = TextPrimary,
+      )
+    }
+
+    if (assessment.protocolChecklist.isNotEmpty()) {
+      Text(
+        text = "چک‌لیست پروتکل استریل (INS / WHO):",
+        style = MaterialTheme.typography.labelLarge,
+        color = InfraredEmerald,
+        fontWeight = FontWeight.Bold,
+      )
+      assessment.protocolChecklist.forEachIndexed { idx, step ->
+        Text(
+          text = "${idx + 1}. $step",
+          style = MaterialTheme.typography.bodyMedium,
+          color = TextPrimary,
+        )
+      }
+    }
+
+    if (assessment.anatomicalWarnings.isNotEmpty()) {
+      Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = ArterialCrimson.copy(alpha = 0.12f),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Text(
+            text = "هشدارهای آناتومیک و ایمنی:",
+            style = MaterialTheme.typography.labelMedium,
+            color = ArterialCrimson,
+            fontWeight = FontWeight.Bold,
+          )
+          assessment.anatomicalWarnings.forEach { warn ->
+            Text(text = "• $warn", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+          }
+        }
+      }
+    }
+
+    if (assessment.nextActionFa.isNotBlank()) {
+      Text(
+        text = "گام بعدی پیشنهادی: ${assessment.nextActionFa}",
+        style = MaterialTheme.typography.labelLarge,
+        color = safetyColor,
+        fontWeight = FontWeight.Bold,
+      )
+    }
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+      AssistChip(
+        onClick = onSpeak,
+        leadingIcon = {
+          Icon(
+            Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = null,
+            tint = InfraredEmerald,
+            modifier = Modifier.size(16.dp),
+          )
+        },
+        label = { Text("پخش صوتی پروتکل", style = MaterialTheme.typography.labelMedium) },
+      )
     }
   }
 }

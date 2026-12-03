@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,12 +29,17 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +65,7 @@ import com.example.ui.theme.SurgicalSurface
 import com.example.ui.theme.SurgicalSurfaceVariant
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import kotlin.math.roundToInt
 
 @Composable
 fun GoogleMapsStyleLayerSheet(
@@ -73,8 +80,8 @@ fun GoogleMapsStyleLayerSheet(
     modifier =
       modifier
         .fillMaxWidth()
-        .border(1.dp, BorderSubtle, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)),
-    shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        .border(1.dp, BorderSubtle, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)),
+    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
     color = SurgicalSurface.copy(alpha = 0.97f),
     tonalElevation = 10.dp,
   ) {
@@ -82,18 +89,30 @@ fun GoogleMapsStyleLayerSheet(
       modifier =
         Modifier.fillMaxWidth()
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 14.dp)
+          .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-      // Header (Google Maps Layers Drawer Style)
+      // Handle Bar
+      Box(
+        modifier =
+          Modifier.align(Alignment.CenterHorizontally)
+            .width(38.dp)
+            .height(4.dp)
+            .clip(CircleShape)
+            .background(BorderSubtle)
+            .clickable(onClick = onDismiss)
+      )
+      Spacer(modifier = Modifier.height(6.dp))
+
+      // Header
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
           Box(
             modifier =
-              Modifier.size(34.dp)
+              Modifier.size(28.dp)
                 .clip(CircleShape)
                 .background(BiometricCyan.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
@@ -102,10 +121,10 @@ fun GoogleMapsStyleLayerSheet(
               imageVector = Icons.Rounded.Layers,
               contentDescription = null,
               tint = BiometricCyan,
-              modifier = Modifier.size(19.dp),
+              modifier = Modifier.size(16.dp),
             )
           }
-          Spacer(modifier = Modifier.width(10.dp))
+          Spacer(modifier = Modifier.width(8.dp))
           Column {
             Text(
               text = "لایه‌ها و بخش‌های آناتومی دست",
@@ -114,7 +133,7 @@ fun GoogleMapsStyleLayerSheet(
               color = TextPrimary,
             )
             Text(
-              text = "انتخاب نوع نقشه عروق، بخش‌بندی دست و جزئیات لایه‌ها",
+              text = "برای خروج، بیرون کادر یا بستن را لمس کنید",
               style = MaterialTheme.typography.labelMedium,
               color = TextSecondary,
             )
@@ -122,25 +141,25 @@ fun GoogleMapsStyleLayerSheet(
         }
         IconButton(
           onClick = onDismiss,
-          modifier = Modifier.size(38.dp).testTag("close_gmaps_layers_btn"),
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("close_gmaps_layers_btn"),
         ) {
-          Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = TextSecondary)
+          Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = TextPrimary)
         }
       }
 
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(8.dp))
 
       // SECTION 1: Map Type (Base Anatomy Style Tiles)
       Text(
-        text = "نوع نمای پایه (Map Type)",
+        text = "نوع نمای پایه",
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
         color = BiometricCyan,
       )
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(5.dp))
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         BaseAnatomyStyle.entries.forEach { style ->
           val selected = settings.baseAnatomyStyle == style
@@ -153,20 +172,20 @@ fun GoogleMapsStyleLayerSheet(
         }
       }
 
-      HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp), color = BorderSubtle)
+      HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderSubtle)
 
-      // SECTION 2: Sectional Hand & Forearm Navigator (Google Maps Area Tiles)
+      // SECTION 2: Sectional Hand & Forearm Navigator
       Text(
-        text = "بخش‌های آناتومیک دست و ساعد (انتخاب بخش برای تمرکز)",
+        text = "بخش‌های آناتومیک دست و ساعد",
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
         color = InfraredEmerald,
       )
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(5.dp))
 
       Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         AnatomySection.entries.forEach { section ->
           val selected = settings.activeSection == section
@@ -178,45 +197,71 @@ fun GoogleMapsStyleLayerSheet(
         }
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(6.dp))
       Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = SurgicalSurfaceVariant.copy(alpha = 0.7f),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Row(
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Icon(
             imageVector = Icons.Rounded.Place,
             contentDescription = null,
             tint = InfraredEmerald,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(15.dp),
           )
-          Spacer(modifier = Modifier.width(8.dp))
+          Spacer(modifier = Modifier.width(6.dp))
           Text(
             text = "${settings.activeSection.labelFa}: ${settings.activeSection.descriptionFa}",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.labelMedium,
             color = TextPrimary,
           )
         }
       }
 
-      HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp), color = BorderSubtle)
+      HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderSubtle)
 
-      // SECTION 3: Map Details / Overlay Toggles (like Google Maps Traffic / Transit / Terrain)
-      Text(
-        text = "جزئیات و لایه‌های عبوری (Anatomy Details)",
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
-        color = TextPrimary,
-      )
-      Spacer(modifier = Modifier.height(10.dp))
-
+      // SECTION 3: Light-Blue Hand Shadow & Tissue Clarity Quick Slider
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "وضوح سایه آبی و بافت دست",
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = Color(0xFF7DD3FC),
+        )
+        Text(
+          text = "${(settings.handShadowClarity * 100).roundToInt()}%",
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = BiometricCyan,
+        )
+      }
+      Slider(
+        value = settings.handShadowClarity,
+        onValueChange = { v -> onUpdateSettings { it.copy(handShadowClarity = v) } },
+        valueRange = 0f..1f,
+        modifier = Modifier.height(26.dp).testTag("layers_hand_clarity_slider"),
+        colors =
+          SliderDefaults.colors(
+            thumbColor = Color(0xFF7DD3FC),
+            activeTrackColor = Color(0xFF38BDF8),
+            inactiveTrackColor = SurgicalSurfaceVariant,
+          ),
+      )
+
+      Spacer(modifier = Modifier.height(6.dp))
+
+      // SECTION 4: Overlay Detail Toggles
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         DetailOverlayTile(
           label = "سیاهرگ‌ها",
@@ -237,7 +282,7 @@ fun GoogleMapsStyleLayerSheet(
           modifier = Modifier.weight(1f),
         )
         DetailOverlayTile(
-          label = "شریان عمقی",
+          label = "شریان حیاتی",
           selected = settings.showDeepVessels,
           accent = ArterialCrimson,
           testTag = "gmap_detail_arteries",
@@ -246,12 +291,20 @@ fun GoogleMapsStyleLayerSheet(
         )
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(6.dp))
 
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
+        DetailOverlayTile(
+          label = "خط دور دست",
+          selected = settings.showHandContour,
+          accent = Color(0xFF7DD3FC),
+          testTag = "gmap_detail_contour",
+          onClick = { onUpdateSettings { it.copy(showHandContour = !it.showHandContour) } },
+          modifier = Modifier.weight(1f),
+        )
         DetailOverlayTile(
           label = "نشانگر سرم",
           selected = settings.showIvMarkers,
@@ -270,18 +323,21 @@ fun GoogleMapsStyleLayerSheet(
           },
           modifier = Modifier.weight(1f),
         )
-        DetailOverlayTile(
-          label = "وضوح سیاهرگ",
-          selected = settings.emphasizeTargetVeins,
-          accent = Color(0xFFFFCA28),
-          testTag = "gmap_detail_emphasis",
-          onClick = {
-            onUpdateSettings { it.copy(emphasizeTargetVeins = !it.emphasizeTargetVeins) }
-          },
-          modifier = Modifier.weight(1f),
-        )
       }
-      Spacer(modifier = Modifier.height(8.dp))
+
+      Spacer(modifier = Modifier.height(10.dp))
+      Button(
+        onClick = onDismiss,
+        modifier = Modifier.fillMaxWidth().height(38.dp).testTag("apply_close_layers_btn"),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = BiometricCyan.copy(alpha = 0.22f),
+            contentColor = BiometricCyan,
+          ),
+      ) {
+        Text("اعمال و بستن", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+      }
     }
   }
 }
@@ -297,7 +353,7 @@ private fun BaseStyleTile(
     horizontalAlignment = Alignment.CenterHorizontally,
     modifier =
       modifier
-        .clip(RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(12.dp))
         .clickable(onClick = onClick)
         .padding(2.dp)
         .testTag("gmap_base_${style.name}"),
@@ -305,12 +361,12 @@ private fun BaseStyleTile(
     Box(
       modifier =
         Modifier.fillMaxWidth()
-          .height(64.dp)
-          .clip(RoundedCornerShape(14.dp))
+          .height(44.dp)
+          .clip(RoundedCornerShape(12.dp))
           .border(
-            width = if (selected) 2.5.dp else 1.dp,
+            width = if (selected) 2.dp else 1.dp,
             color = if (selected) BiometricCyan else BorderSubtle,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
           )
     ) {
       Canvas(modifier = Modifier.fillMaxSize()) {
@@ -321,30 +377,30 @@ private fun BaseStyleTile(
             BaseAnatomyStyle.ANGIOGRAPHY -> listOf(Color(0xFF0A2433), Color(0xFF040C12))
           }
         drawRect(brush = Brush.linearGradient(bgColors))
-        // Stylized mini vessel preview line
         drawLine(
-          color = if (style == BaseAnatomyStyle.ANGIOGRAPHY) Color(0xFF00E5FF) else Color(0xAA00E5FF),
+          color = Color(0xCC00E5FF),
           start = Offset(size.width * 0.25f, size.height * 0.85f),
           end = Offset(size.width * 0.65f, size.height * 0.2f),
-          strokeWidth = 5f,
+          strokeWidth = 4f,
           cap = StrokeCap.Round,
         )
         drawLine(
           color = Color(0xAA00E676),
           start = Offset(size.width * 0.65f, size.height * 0.2f),
           end = Offset(size.width * 0.8f, size.height * 0.65f),
-          strokeWidth = 3.5f,
+          strokeWidth = 3f,
           cap = StrokeCap.Round,
         )
       }
     }
-    Spacer(modifier = Modifier.height(5.dp))
+    Spacer(modifier = Modifier.height(3.dp))
     Text(
       text = style.labelFa,
       style = MaterialTheme.typography.labelMedium,
       fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
       color = if (selected) BiometricCyan else TextPrimary,
       textAlign = TextAlign.Center,
+      maxLines = 1,
     )
   }
 }
@@ -358,58 +414,56 @@ private fun SectionMapTile(
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
     modifier =
-      Modifier.width(90.dp)
-        .clip(RoundedCornerShape(14.dp))
+      Modifier.width(74.dp)
+        .clip(RoundedCornerShape(12.dp))
         .clickable(onClick = onClick)
         .padding(2.dp)
         .testTag("gmap_section_${section.name}"),
   ) {
     Box(
       modifier =
-        Modifier.size(width = 86.dp, height = 66.dp)
-          .clip(RoundedCornerShape(14.dp))
+        Modifier.size(width = 70.dp, height = 46.dp)
+          .clip(RoundedCornerShape(12.dp))
           .background(ObsidianBg)
           .border(
-            width = if (selected) 2.5.dp else 1.dp,
+            width = if (selected) 2.dp else 1.dp,
             color = if (selected) InfraredEmerald else BorderSubtle,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
           )
     ) {
-      // Mini anatomical arm schematic highlighting the selected section!
       Canvas(modifier = Modifier.fillMaxSize()) {
         val cx = size.width * 0.5f
-        // Full arm silhouette vertical line
         drawLine(
           color = Color(0xFF284257),
-          start = Offset(cx, size.height * 0.90f),
+          start = Offset(cx, size.height * 0.88f),
           end = Offset(cx, size.height * 0.14f),
-          strokeWidth = 22f,
+          strokeWidth = 18f,
           cap = StrokeCap.Round,
         )
         val (hlTop, hlBottom) =
           when (section) {
-            AnatomySection.FULL_ARM -> 0.14f to 0.90f
+            AnatomySection.FULL_ARM -> 0.14f to 0.88f
             AnatomySection.DORSAL_HAND -> 0.12f to 0.36f
             AnatomySection.WRIST_REGION -> 0.34f to 0.52f
             AnatomySection.FOREARM_VOLAR -> 0.50f to 0.74f
-            AnatomySection.CUBITAL_FOSSA -> 0.70f to 0.90f
+            AnatomySection.CUBITAL_FOSSA -> 0.70f to 0.88f
           }
         drawLine(
           color = if (selected) InfraredEmerald else BiometricCyan.copy(alpha = 0.7f),
           start = Offset(cx, size.height * hlBottom),
           end = Offset(cx, size.height * hlTop),
-          strokeWidth = 24f,
+          strokeWidth = 19f,
           cap = StrokeCap.Round,
         )
         drawCircle(
           color = Color.White.copy(alpha = if (selected) 0.9f else 0.45f),
-          radius = 12f,
+          radius = 9f,
           center = Offset(cx, size.height * ((hlTop + hlBottom) * 0.5f)),
-          style = Stroke(width = 2.5f),
+          style = Stroke(width = 2f),
         )
       }
     }
-    Spacer(modifier = Modifier.height(5.dp))
+    Spacer(modifier = Modifier.height(3.dp))
     Text(
       text = section.shortLabelFa,
       style = MaterialTheme.typography.labelMedium,
@@ -433,7 +487,7 @@ private fun DetailOverlayTile(
   Surface(
     onClick = onClick,
     modifier = modifier.testTag(testTag),
-    shape = RoundedCornerShape(12.dp),
+    shape = RoundedCornerShape(10.dp),
     color = if (selected) accent.copy(alpha = 0.20f) else SurgicalSurfaceVariant.copy(alpha = 0.55f),
     border =
       androidx.compose.foundation.BorderStroke(
@@ -442,7 +496,7 @@ private fun DetailOverlayTile(
       ),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+      modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.Center,
     ) {
@@ -451,14 +505,14 @@ private fun DetailOverlayTile(
           when {
             label.contains("سرم") -> Icons.Rounded.MedicalServices
             label.contains("نام") -> Icons.Rounded.Label
-            label.contains("وضوح") -> Icons.Rounded.AutoAwesome
+            label.contains("دور") -> Icons.Rounded.AutoAwesome
             else -> Icons.Rounded.Visibility
           },
         contentDescription = label,
         tint = if (selected) accent else TextSecondary,
-        modifier = Modifier.size(15.dp),
+        modifier = Modifier.size(13.dp),
       )
-      Spacer(modifier = Modifier.width(5.dp))
+      Spacer(modifier = Modifier.width(4.dp))
       Text(
         text = label,
         style = MaterialTheme.typography.labelMedium,

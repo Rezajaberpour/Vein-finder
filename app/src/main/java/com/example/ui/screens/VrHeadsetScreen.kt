@@ -8,7 +8,6 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,12 +35,12 @@ import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -59,7 +58,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -94,14 +92,13 @@ fun VrHeadsetScreen(
   val zoom by viewModel.zoom.collectAsStateWithLifecycle()
   val selectedVein by viewModel.selectedVein.collectAsStateWithLifecycle()
 
-  var showCalibration by remember { mutableStateOf(true) }
+  var showCalibration by remember { mutableStateOf(false) }
 
   val hasCameraPermission = remember {
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
       PackageManager.PERMISSION_GRANTED
   }
 
-  // Bind rear camera analyzer for stereoscopic AR passthrough when enabled
   if (settings.vrPassthroughCamera && hasCameraPermission) {
     val executor = remember { Executors.newSingleThreadExecutor() }
     val analyzer = remember { VeinVisionAnalyzer { state -> viewModel.updateTracking(state) } }
@@ -154,7 +151,6 @@ fun VrHeadsetScreen(
     // Force LTR strictly for physical Left/Right VR Headset optics
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
       Row(modifier = Modifier.fillMaxSize()) {
-        // LEFT EYE LENS
         VrEyeViewport(
           isLeftEye = true,
           useArPassthrough = settings.vrPassthroughCamera && hasCameraPermission,
@@ -170,20 +166,18 @@ fun VrHeadsetScreen(
           modifier = Modifier.weight(1f).fillMaxHeight(),
         )
 
-        // Optical Headset Center Divider & Nose Bridge Alignment Line
         Box(
-          modifier = Modifier.width(3.dp).fillMaxHeight().background(Color(0xFF1A2A38)),
+          modifier = Modifier.width(2.dp).fillMaxHeight().background(Color(0xFF1A2A38)),
           contentAlignment = Alignment.Center,
         ) {
           Box(
             modifier =
-              Modifier.width(3.dp)
-                .height(36.dp)
+              Modifier.width(2.dp)
+                .height(28.dp)
                 .background(BiometricCyan.copy(alpha = 0.65f))
           )
         }
 
-        // RIGHT EYE LENS
         VrEyeViewport(
           isLeftEye = false,
           useArPassthrough = settings.vrPassthroughCamera && hasCameraPermission,
@@ -201,112 +195,102 @@ fun VrHeadsetScreen(
       }
     }
 
-    // Top Floating Exit & Calibration Toggle Bar
+    // Minimalist Compact Top VR Bar so lenses get maximum screen immersion
     Row(
       modifier =
         Modifier.fillMaxWidth()
           .align(Alignment.TopCenter)
           .windowInsetsPadding(WindowInsets.safeDrawing)
-          .padding(horizontal = 12.dp, vertical = 8.dp),
+          .padding(horizontal = 8.dp, vertical = 4.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Surface(
-        onClick = onExitVr,
-        shape = CircleShape,
-        color = SurgicalSurface.copy(alpha = 0.85f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
-        modifier = Modifier.testTag("vr_exit_btn"),
+      Box(
+        modifier = Modifier.minimumInteractiveComponentSize().testTag("vr_exit_btn"),
+        contentAlignment = Alignment.Center,
       ) {
-        Row(
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-          verticalAlignment = Alignment.CenterVertically,
+        Surface(
+          onClick = onExitVr,
+          shape = CircleShape,
+          color = SurgicalSurface.copy(alpha = 0.78f),
+          border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = "خروج از حالت VR",
-            tint = TextPrimary,
-            modifier = Modifier.size(18.dp),
-          )
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = "خروج VR",
-            style = MaterialTheme.typography.labelLarge,
-            color = TextPrimary,
-          )
+          Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+              contentDescription = "خروج از حالت VR",
+              tint = TextPrimary,
+              modifier = Modifier.size(14.dp),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+              text = "خروج",
+              style = MaterialTheme.typography.labelMedium,
+              color = TextPrimary,
+            )
+          }
         }
       }
 
       Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = SurgicalSurface.copy(alpha = 0.82f),
+        shape = RoundedCornerShape(12.dp),
+        color = SurgicalSurface.copy(alpha = 0.72f),
       ) {
         Text(
-          text = "حالت عینک واقعیت مجازی • IPD ${ipdMm}mm",
-          style = MaterialTheme.typography.labelMedium,
+          text = "VR • IPD ${ipdMm}mm",
+          style = MaterialTheme.typography.labelSmall,
           color = BiometricCyan,
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
       }
 
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(
+      Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        HudCircleButton(
+          icon = Icons.Rounded.Layers,
+          contentDescription = "لایه ماهیچه",
+          active = settings.showMuscleLayer,
+          activeColor = Color(0xFFFF8A80),
+          testTag = "vr_layers_btn",
           onClick = { viewModel.toggleMuscleLayer() },
-          modifier =
-            Modifier.size(42.dp)
-              .clip(CircleShape)
-              .background(SurgicalSurface.copy(alpha = 0.85f))
-              .testTag("vr_layers_btn"),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.Layers,
-            contentDescription = "لایه ماهیچه",
-            tint = if (settings.showMuscleLayer) Color(0xFFFF8A80) else TextPrimary,
-          )
-        }
-        IconButton(
+        )
+        HudCircleButton(
+          icon = Icons.Rounded.Settings,
+          contentDescription = "تنظیمات لنز VR",
+          active = showCalibration,
+          testTag = "vr_settings_toggle_btn",
           onClick = { showCalibration = !showCalibration },
-          modifier =
-            Modifier.size(42.dp)
-              .clip(CircleShape)
-              .background(SurgicalSurface.copy(alpha = 0.85f))
-              .testTag("vr_settings_toggle_btn"),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.Settings,
-            contentDescription = "تنظیمات لنز VR",
-            tint = BiometricCyan,
-          )
-        }
+        )
       }
     }
 
-    // Bottom VR Calibration Bar (IPD, Lens Distortion, AR vs 3D Mode)
+    // Compact Bottom VR Calibration Bar (toggled by tap or Settings icon)
     AnimatedVisibility(
       visible = showCalibration,
-      modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+      modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
       Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = SurgicalSurface.copy(alpha = 0.92f),
+        shape = RoundedCornerShape(16.dp),
+        color = SurgicalSurface.copy(alpha = 0.90f),
         border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
         modifier = Modifier.fillMaxWidth(),
       ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             FilterChip(
               selected = settings.vrPassthroughCamera && hasCameraPermission,
-              onClick = {
-                viewModel.updateSettings { it.copy(vrPassthroughCamera = true) }
-              },
+              onClick = { viewModel.updateSettings { it.copy(vrPassthroughCamera = true) } },
               leadingIcon = {
-                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(13.dp))
               },
-              label = { Text("دوربین زنده AR", style = MaterialTheme.typography.labelMedium) },
+              label = { Text("دوربین AR", style = MaterialTheme.typography.labelMedium) },
+              modifier = Modifier.height(28.dp),
               colors =
                 FilterChipDefaults.filterChipColors(
                   selectedContainerColor = BiometricCyan.copy(alpha = 0.22f),
@@ -315,13 +299,12 @@ fun VrHeadsetScreen(
             )
             FilterChip(
               selected = !settings.vrPassthroughCamera || !hasCameraPermission,
-              onClick = {
-                viewModel.updateSettings { it.copy(vrPassthroughCamera = false) }
-              },
+              onClick = { viewModel.updateSettings { it.copy(vrPassthroughCamera = false) } },
               leadingIcon = {
-                Icon(Icons.Rounded.ViewInAr, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.ViewInAr, contentDescription = null, modifier = Modifier.size(13.dp))
               },
-              label = { Text("مدل سه‌بعدی ۳۶۰°", style = MaterialTheme.typography.labelMedium) },
+              label = { Text("سه‌بعدی ۳۶۰°", style = MaterialTheme.typography.labelMedium) },
+              modifier = Modifier.height(28.dp),
               colors =
                 FilterChipDefaults.filterChipColors(
                   selectedContainerColor = InfraredEmerald.copy(alpha = 0.22f),
@@ -334,6 +317,7 @@ fun VrHeadsetScreen(
                 viewModel.updateSettings { it.copy(vrUseGyroscope = !it.vrUseGyroscope) }
               },
               label = { Text("ژیروسکوپ", style = MaterialTheme.typography.labelMedium) },
+              modifier = Modifier.height(28.dp),
               colors =
                 FilterChipDefaults.filterChipColors(
                   selectedContainerColor = BiometricCyan.copy(alpha = 0.22f),
@@ -344,31 +328,31 @@ fun VrHeadsetScreen(
 
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = "فاصله لنز (IPD): ${ipdMm} mm",
+                text = "فاصله لنز: ${ipdMm}mm",
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondary,
               )
               Slider(
                 value = settings.vrIpdNormalized,
                 onValueChange = { v -> viewModel.updateSettings { it.copy(vrIpdNormalized = v) } },
-                modifier = Modifier.height(28.dp).testTag("vr_ipd_slider"),
+                modifier = Modifier.height(24.dp).testTag("vr_ipd_slider"),
                 colors = SliderDefaults.colors(thumbColor = BiometricCyan, activeTrackColor = BiometricCyan),
               )
             }
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = "تطبیق لنز VR: ${(settings.vrLensDistortion * 100).roundToInt()}%",
+                text = "تطبیق لنز: ${(settings.vrLensDistortion * 100).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondary,
               )
               Slider(
                 value = settings.vrLensDistortion,
                 onValueChange = { v -> viewModel.updateSettings { it.copy(vrLensDistortion = v) } },
-                modifier = Modifier.height(28.dp).testTag("vr_distortion_slider"),
+                modifier = Modifier.height(24.dp).testTag("vr_distortion_slider"),
                 colors =
                   SliderDefaults.colors(
                     thumbColor = InfraredEmerald,
@@ -398,7 +382,7 @@ private fun VrEyeViewport(
   selectedVeinId: String?,
   modifier: Modifier = Modifier,
 ) {
-  Box(modifier = modifier.clip(RoundedCornerShape(12.dp))) {
+  Box(modifier = modifier.clip(RoundedCornerShape(10.dp))) {
     if (useArPassthrough) {
       VeinOverlayCanvas(
         tracking = tracking,
@@ -421,37 +405,33 @@ private fun VrEyeViewport(
       )
     }
 
-    // Optical Biconvex VR Lens Vignette & Alignment Reticle
     Canvas(modifier = Modifier.fillMaxSize()) {
       val cx = size.width * 0.5f + (if (isLeftEye) 8f else -8f)
       val cy = size.height * 0.5f
       val lensRadius = minOf(size.width, size.height) * (0.48f - lensDistortion * 0.05f)
 
-      // Dark optical mask outside headset lens FOV
       drawRect(
         brush =
           Brush.radialGradient(
             0.0f to Color.Transparent,
-            0.74f to Color.Transparent,
-            0.94f to Color.Black.copy(alpha = (0.55f + lensDistortion * 0.42f).coerceIn(0.2f, 0.96f)),
+            0.76f to Color.Transparent,
+            0.94f to Color.Black.copy(alpha = (0.52f + lensDistortion * 0.42f).coerceIn(0.2f, 0.96f)),
             1.0f to Color.Black,
             center = Offset(cx, cy),
             radius = lensRadius * 1.25f,
           )
       )
 
-      // Subtle optical lens calibration ring
       drawCircle(
         color = BiometricCyan.copy(alpha = 0.25f * lensDistortion),
         radius = lensRadius,
         center = Offset(cx, cy),
-        style = Stroke(width = 2f),
+        style = Stroke(width = 1.8f),
       )
 
-      // Tiny eye calibration dot
       drawCircle(
         color = Color.White.copy(alpha = 0.35f),
-        radius = 3f,
+        radius = 2.5f,
         center = Offset(cx, cy),
       )
     }

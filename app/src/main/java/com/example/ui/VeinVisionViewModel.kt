@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AiSupervisorUiState
 import com.example.ai.ClinicalAiSupervisor
+import com.example.ai.PatientClinicalProfile
 import com.example.ai.ProcedureSnapshot
 import com.example.audio.ClinicalAudioEngine
 import com.example.audio.ClinicalSoundEffect
@@ -63,7 +64,11 @@ class VeinVisionViewModel(application: Application) : AndroidViewModel(applicati
   private val _aiUiState = MutableStateFlow<AiSupervisorUiState>(AiSupervisorUiState.Idle)
   val aiUiState: StateFlow<AiSupervisorUiState> = _aiUiState.asStateFlow()
 
+  private val _patientProfile = MutableStateFlow(PatientClinicalProfile.STANDARD_ADULT)
+  val patientProfile: StateFlow<PatientClinicalProfile> = _patientProfile.asStateFlow()
+
   val isAudioMuted: StateFlow<Boolean> = audioEngine.isMuted
+  val hasPersianVoice: StateFlow<Boolean> = audioEngine.hasPersianVoice
   val ttsStatusLabel: StateFlow<String> = audioEngine.ttsLocaleLabel
 
   // 3D Orbit state
@@ -115,6 +120,14 @@ class VeinVisionViewModel(application: Application) : AndroidViewModel(applicati
 
   fun toggleAudioMute() {
     audioEngine.toggleMute()
+  }
+
+  fun testPersianSpeaker() {
+    audioEngine.speakTest()
+  }
+
+  fun installPersianVoicePack() {
+    audioEngine.requestInstallPersianVoice(getApplication())
   }
 
   fun speakText(text: String) {
@@ -267,7 +280,13 @@ class VeinVisionViewModel(application: Application) : AndroidViewModel(applicati
     audioEngine.speak("${site.titleFa}. ${site.clinicalTipFa}", force = true)
   }
 
-  fun requestAiSupervision(modeLabel: String, userQuestion: String? = null) {
+  fun selectPatientProfile(profile: PatientClinicalProfile) {
+    _patientProfile.value = profile
+    audioEngine.playEffect(ClinicalSoundEffect.LAYER_SWITCH)
+    audioEngine.speak("پروفایل بیمار: ${profile.labelFa}")
+  }
+
+  private fun buildSnapshot(modeLabel: String): ProcedureSnapshot {
     val curSettings = _settings.value
     val curSyringe = _syringeState.value
     val curTracking = _trackingState.value
@@ -279,19 +298,50 @@ class VeinVisionViewModel(application: Application) : AndroidViewModel(applicati
         if (curSettings.showDeepVessels) add("شریان‌های عمقی")
       }.joinToString("، ")
 
-    val snapshot =
-      ProcedureSnapshot(
-        modeLabel = modeLabel,
-        activeSectionFa = curSettings.activeSection.labelFa,
-        selectedVeinFa = _selectedVein.value?.let { "${it.nameFa} (${it.nameLatin})" },
-        syringeActive = curSyringe.isEnabled,
-        syringeAngleDeg = curSyringe.angleDegrees,
-        syringeDepthMm = curSyringe.depthMm,
-        syringeStatusFa = curSyringe.feedbackMessageFa,
-        visibleLayersFa = layers.ifEmpty { "عروق" },
-        trackingSource = curTracking.detectionSource,
-        cameraBitmap = curTracking.frameBitmap,
-      )
+    return ProcedureSnapshot(
+      modeLabel = modeLabel,
+      activeSectionFa = curSettings.activeSection.labelFa,
+      selectedVeinFa = _selectedVein.value?.let { "${it.nameFa} (${it.nameLatin})" },
+      syringeActive = curSyringe.isEnabled,
+      syringeAngleDeg = curSyringe.angleDegrees,
+      syringeDepthMm = curSyringe.depthMm,
+      syringeStatusFa = curSyringe.feedbackMessageFa,
+      visibleLayersFa = layers.ifEmpty { "عروق" },
+      trackingSource = curTracking.detectionSource,
+      patientProfile = _patientProfile.value,
+      cameraBitmap = curTracking.frameBitmap,
+    )
+  }
+
+  fun requestHealthcareProtocolAssessment(modeLabel: String) {
+    val snapshot = buildSnapshot(modeLabel)
+    viewModelScope.launch {
+      _aiUiState.value = AiSupervisorUiState.Loading
+      try {
+        val assessment = aiSupervisor.assessHealthcareProtocol(snapshot)
+        _aiUiState.value = AiSupervisorUiState.StructuredSuccess(assessment)
+        when (assessment.safetyLevel) {
+          "HIGH_RISK_STOP" -> audioEngine.playEffect(ClinicalSoundEffect.ARTERY_WARNING)
+          "SAFE_OPTIMAL" -> audioEngine.playEffect(ClinicalSoundEffect.FLASHBACK_SUCCESS)
+          else -> audioEngine.playEffect(ClinicalSoundEffect.LAYER_SWITCH)
+        }
+        audioEngine.speak("${assessment.safetyHeadlineFa}. ${assessment.nextActionFa}", force = true)
+      } catch (e: TimeoutCancellationException) {
+        Log.e(TAG, "Healthcare assessment timed out", e)
+        _aiUiState.value =
+          AiSupervisorUiState.Error("زمان ارزیابی بالینی به پایان رسید. لطفاً دوباره تلاش کنید.")
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e(TAG, "Healthcare assessment failed", e)
+        _aiUiState.value =
+          AiSupervisorUiState.Error(e.localizedMessage ?: "خطا در ارزیابی پروتکل بالینی.")
+      }
+    }
+  }
+
+  fun requestAiSupervision(modeLabel: String, userQuestion: String? = null) {
+    val snapshot = buildSnapshot(modeLabel)
 
     viewModelScope.launch {
       _aiUiState.value = AiSupervisorUiState.Loading

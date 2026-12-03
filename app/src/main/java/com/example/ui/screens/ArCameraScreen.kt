@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
@@ -11,13 +12,18 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,6 +58,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -109,7 +116,9 @@ fun ArCameraScreen(
   val syringeState by viewModel.syringeState.collectAsStateWithLifecycle()
   val selectedVein by viewModel.selectedVein.collectAsStateWithLifecycle()
   val aiUiState by viewModel.aiUiState.collectAsStateWithLifecycle()
+  val patientProfile by viewModel.patientProfile.collectAsStateWithLifecycle()
   val isAudioMuted by viewModel.isAudioMuted.collectAsStateWithLifecycle()
+  val hasPersianVoice by viewModel.hasPersianVoice.collectAsStateWithLifecycle()
   val ttsStatusLabel by viewModel.ttsStatusLabel.collectAsStateWithLifecycle()
   val motion by viewModel.motionOrientation.collectAsStateWithLifecycle()
 
@@ -133,6 +142,17 @@ fun ArCameraScreen(
   var viewportW by remember { mutableFloatStateOf(1080f) }
   var viewportH by remember { mutableFloatStateOf(1920f) }
 
+  val anySheetOpen = showControlsSheet || showMapsLayerSheet || showAiSheet
+  fun dismissAllSheets() {
+    showControlsSheet = false
+    showMapsLayerSheet = false
+    showAiSheet = false
+  }
+
+  BackHandler(enabled = anySheetOpen) {
+    dismissAllSheets()
+  }
+
   Box(modifier = modifier.fillMaxSize().background(ObsidianBg)) {
     if (!hasCameraPermission) {
       CameraPermissionGate(
@@ -140,7 +160,7 @@ fun ArCameraScreen(
         onExplore3D = onNavigateTo3D,
       )
     } else {
-      // Live Rear Camera Feed + Real-Time ML Kit + OpenCV-Style Vein Simulation
+      // Live Rear Camera Feed
       CameraXLivePreview(
         onAnalyzerUpdated = { state -> viewModel.updateTracking(state) },
         onCameraReady = { cam -> boundCamera = cam },
@@ -167,23 +187,22 @@ fun ArCameraScreen(
         onMoveNormalized = { nx, ny -> viewModel.updateSyringePosition(nx, ny, is3DContext = false) },
       )
 
-      // Top HUD: AI Detection Status + Action Icons
+      // Compact Top HUD so live camera occupies maximum screen area
       Column(
         modifier =
           Modifier.fillMaxWidth()
             .align(Alignment.TopCenter)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
       ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          // Tracking & Deep Learning Status Pill
           Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = SurgicalSurface.copy(alpha = 0.86f),
+            shape = RoundedCornerShape(14.dp),
+            color = SurgicalSurface.copy(alpha = 0.84f),
             border =
               androidx.compose.foundation.BorderStroke(
                 1.dp,
@@ -191,23 +210,23 @@ fun ArCameraScreen(
               ),
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+              modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Box(
                 modifier =
-                  Modifier.size(9.dp)
+                  Modifier.size(7.dp)
                     .clip(CircleShape)
                     .background(if (tracking.isDetected) InfraredEmerald else ClinicalAmber)
               )
-              Spacer(modifier = Modifier.width(8.dp))
+              Spacer(modifier = Modifier.width(6.dp))
               Column {
                 Text(
                   text =
                     if (tracking.isDetected) {
                       "دست شناسایی شد (${(tracking.confidence * 100).roundToInt()}%)"
                     } else {
-                      "دوربین پشتی آماده رگ‌یابی"
+                      "اسکنر زنده رگ‌بین"
                     },
                   style = MaterialTheme.typography.labelLarge,
                   color = TextPrimary,
@@ -221,11 +240,10 @@ fun ArCameraScreen(
             }
           }
 
-          // Top Right Quick Hardware, Audio & VR Actions
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             HudCircleButton(
               icon = if (isAudioMuted) Icons.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-              contentDescription = "صدا و راهنمای صوتی",
+              contentDescription = "سخنگوی فارسی",
               active = !isAudioMuted,
               activeColor = InfraredEmerald,
               testTag = "ar_audio_btn",
@@ -233,7 +251,7 @@ fun ArCameraScreen(
             )
             HudCircleButton(
               icon = if (torchEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
-              contentDescription = "نور فلش دوربین",
+              contentDescription = "نور فلش",
               active = torchEnabled,
               testTag = "ar_torch_btn",
               onClick = {
@@ -244,7 +262,7 @@ fun ArCameraScreen(
             )
             HudCircleButton(
               painter = painterResource(com.example.R.drawable.ic_vr_headset),
-              contentDescription = "حالت عینک واقعیت مجازی",
+              contentDescription = "عینک VR",
               active = false,
               testTag = "ar_vr_shortcut_btn",
               onClick = onNavigateToVr,
@@ -252,44 +270,40 @@ fun ArCameraScreen(
           }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Vertical Quick-Tool Column (AI Supervisor, Google Maps Layers Icon, Virtual Syringe, Settings)
+        // Compact Side Action Stack
         Column(
           modifier = Modifier.align(Alignment.End),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
           HudCircleButton(
             icon = Icons.Rounded.AutoAwesome,
-            contentDescription = "ناظر هوشمند جمنای و اشکال‌زدایی",
+            contentDescription = "دستیار جمنای و سخنگو",
             active = showAiSheet,
             activeColor = BiometricCyan,
             testTag = "ar_ai_btn",
             onClick = {
-              showAiSheet = !showAiSheet
-              if (showAiSheet) {
-                showControlsSheet = false
-                showMapsLayerSheet = false
-              }
+              val next = !showAiSheet
+              dismissAllSheets()
+              showAiSheet = next
             },
           )
           HudCircleButton(
             icon = Icons.Rounded.Layers,
-            contentDescription = "لایه‌ها و بخش‌های آناتومی دست",
+            contentDescription = "لایه‌ها و بخش‌های دست",
             active = showMapsLayerSheet || settings.showMuscleLayer,
             activeColor = Color(0xFFFF8A80),
             testTag = "ar_layers_icon_btn",
             onClick = {
-              showMapsLayerSheet = !showMapsLayerSheet
-              if (showMapsLayerSheet) {
-                showControlsSheet = false
-                showAiSheet = false
-              }
+              val next = !showMapsLayerSheet
+              dismissAllSheets()
+              showMapsLayerSheet = next
             },
           )
           HudCircleButton(
             icon = Icons.Rounded.Vaccines,
-            contentDescription = "شبیه‌ساز سرنگ مجازی",
+            contentDescription = "سرنگ مجازی",
             active = syringeState.isEnabled,
             activeColor = InfraredEmerald,
             testTag = "ar_syringe_btn",
@@ -297,42 +311,61 @@ fun ArCameraScreen(
           )
           HudCircleButton(
             icon = Icons.Rounded.Tune,
-            contentDescription = "تنظیمات رنگ، عرض، سایه و نور",
+            contentDescription = "تنظیمات وضوح و رگ‌ها",
             active = showControlsSheet,
             testTag = "ar_controls_btn",
             onClick = {
-              showControlsSheet = !showControlsSheet
-              if (showControlsSheet) {
-                showMapsLayerSheet = false
-                showAiSheet = false
-              }
+              val next = !showControlsSheet
+              dismissAllSheets()
+              showControlsSheet = next
             },
           )
         }
       }
 
-      // Bottom Floating Info: Selected Vein Detail or Syringe Control Card
-      Column(
-        modifier =
-          Modifier.fillMaxWidth()
-            .align(Alignment.BottomCenter)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+      // Compact Bottom Info Cards
+      if (!anySheetOpen) {
+        Column(
+          modifier =
+            Modifier.fillMaxWidth()
+              .align(Alignment.BottomCenter)
+              .padding(horizontal = 10.dp, vertical = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          if (selectedVein != null) {
+            VeinDetailBanner(
+              vein = selectedVein!!,
+              onDismiss = { viewModel.selectVein(null) },
+            )
+          }
+          if (syringeState.isEnabled) {
+            SyringeControlCard(
+              syringeState = syringeState,
+              onAngleChange = { viewModel.updateSyringeAngle(it, is3DContext = false) },
+              onDepthChange = { viewModel.updateSyringeDepth(it, is3DContext = false) },
+              onClose = { viewModel.toggleSyringe(false) },
+            )
+          }
+        }
+      }
+
+      // Tap-outside Scrim Backdrop so any sheet exits cleanly when tapping outside
+      AnimatedVisibility(
+        visible = anySheetOpen,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.fillMaxSize(),
       ) {
-        if (selectedVein != null) {
-          VeinDetailBanner(
-            vein = selectedVein!!,
-            onDismiss = { viewModel.selectVein(null) },
-          )
-        }
-        if (syringeState.isEnabled) {
-          SyringeControlCard(
-            syringeState = syringeState,
-            onAngleChange = { viewModel.updateSyringeAngle(it, is3DContext = false) },
-            onDepthChange = { viewModel.updateSyringeDepth(it, is3DContext = false) },
-            onClose = { viewModel.toggleSyringe(false) },
-          )
-        }
+        Box(
+          modifier =
+            Modifier.fillMaxSize()
+              .background(Color.Black.copy(alpha = 0.38f))
+              .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = ::dismissAllSheets,
+              )
+        )
       }
 
       // Expandable Customization Panel
@@ -347,7 +380,7 @@ fun ArCameraScreen(
           isArMode = true,
           onUpdateSettings = { viewModel.updateSettings(it) },
           onDismiss = { showControlsSheet = false },
-          modifier = Modifier.heightIn(max = 460.dp),
+          modifier = Modifier.heightIn(max = 390.dp),
         )
       }
 
@@ -364,7 +397,7 @@ fun ArCameraScreen(
           onSelectSection = { viewModel.selectAnatomySection(it) },
           onUpdateSettings = { viewModel.updateSettings(it) },
           onDismiss = { showMapsLayerSheet = false },
-          modifier = Modifier.heightIn(max = 480.dp),
+          modifier = Modifier.heightIn(max = 390.dp),
         )
       }
 
@@ -377,16 +410,24 @@ fun ArCameraScreen(
       ) {
         AiSupervisorSheet(
           aiState = aiUiState,
+          patientProfile = patientProfile,
           isMuted = isAudioMuted,
+          hasPersianVoice = hasPersianVoice,
           ttsStatusLabel = ttsStatusLabel,
           tracking = tracking,
           motion = motion,
           activeSectionFa = settings.activeSection.labelFa,
+          onSelectPatientProfile = { viewModel.selectPatientProfile(it) },
+          onRunHealthcareAssessment = {
+            viewModel.requestHealthcareProtocolAssessment("دوربین واقعیت افزوده AR")
+          },
           onAskAi = { q -> viewModel.requestAiSupervision("دوربین واقعیت افزوده AR", q) },
           onSpeakText = { txt -> viewModel.speakText(txt) },
+          onTestSpeaker = { viewModel.testPersianSpeaker() },
+          onInstallPersianVoice = { viewModel.installPersianVoicePack() },
           onToggleMute = { viewModel.toggleAudioMute() },
           onDismiss = { showAiSheet = false },
-          modifier = Modifier.heightIn(max = 500.dp),
+          modifier = Modifier.heightIn(max = 430.dp),
         )
       }
     }
@@ -462,24 +503,29 @@ fun HudCircleButton(
   onClick: () -> Unit,
   activeColor: Color = BiometricCyan,
 ) {
-  Surface(
-    onClick = onClick,
-    modifier = Modifier.size(48.dp).testTag(testTag),
-    shape = CircleShape,
-    color = if (active) activeColor.copy(alpha = 0.24f) else SurgicalSurface.copy(alpha = 0.85f),
-    border =
-      androidx.compose.foundation.BorderStroke(
-        1.dp,
-        if (active) activeColor else BorderSubtle,
-      ),
+  Box(
+    modifier = Modifier.minimumInteractiveComponentSize().testTag(testTag),
+    contentAlignment = Alignment.Center,
   ) {
-    Box(contentAlignment = Alignment.Center) {
-      Icon(
-        imageVector = icon,
-        contentDescription = contentDescription,
-        tint = if (active) activeColor else TextPrimary,
-        modifier = Modifier.size(22.dp),
-      )
+    Surface(
+      onClick = onClick,
+      modifier = Modifier.size(36.dp),
+      shape = CircleShape,
+      color = if (active) activeColor.copy(alpha = 0.26f) else SurgicalSurface.copy(alpha = 0.84f),
+      border =
+        androidx.compose.foundation.BorderStroke(
+          1.dp,
+          if (active) activeColor else BorderSubtle,
+        ),
+    ) {
+      Box(contentAlignment = Alignment.Center) {
+        Icon(
+          imageVector = icon,
+          contentDescription = contentDescription,
+          tint = if (active) activeColor else TextPrimary,
+          modifier = Modifier.size(18.dp),
+        )
+      }
     }
   }
 }
@@ -493,24 +539,29 @@ fun HudCircleButton(
   onClick: () -> Unit,
   activeColor: Color = BiometricCyan,
 ) {
-  Surface(
-    onClick = onClick,
-    modifier = Modifier.size(48.dp).testTag(testTag),
-    shape = CircleShape,
-    color = if (active) activeColor.copy(alpha = 0.24f) else SurgicalSurface.copy(alpha = 0.85f),
-    border =
-      androidx.compose.foundation.BorderStroke(
-        1.dp,
-        if (active) activeColor else BorderSubtle,
-      ),
+  Box(
+    modifier = Modifier.minimumInteractiveComponentSize().testTag(testTag),
+    contentAlignment = Alignment.Center,
   ) {
-    Box(contentAlignment = Alignment.Center) {
-      Icon(
-        painter = painter,
-        contentDescription = contentDescription,
-        tint = if (active) activeColor else TextPrimary,
-        modifier = Modifier.size(22.dp),
-      )
+    Surface(
+      onClick = onClick,
+      modifier = Modifier.size(36.dp),
+      shape = CircleShape,
+      color = if (active) activeColor.copy(alpha = 0.26f) else SurgicalSurface.copy(alpha = 0.84f),
+      border =
+        androidx.compose.foundation.BorderStroke(
+          1.dp,
+          if (active) activeColor else BorderSubtle,
+        ),
+    ) {
+      Box(contentAlignment = Alignment.Center) {
+        Icon(
+          painter = painter,
+          contentDescription = contentDescription,
+          tint = if (active) activeColor else TextPrimary,
+          modifier = Modifier.size(18.dp),
+        )
+      }
     }
   }
 }
@@ -525,11 +576,11 @@ fun VeinDetailBanner(
     modifier =
       modifier
         .fillMaxWidth()
-        .border(1.dp, BiometricCyan.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
-    shape = RoundedCornerShape(18.dp),
+        .border(1.dp, BiometricCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+    shape = RoundedCornerShape(14.dp),
     color = SurgicalSurface.copy(alpha = 0.94f),
   ) {
-    Column(modifier = Modifier.padding(14.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -548,17 +599,17 @@ fun VeinDetailBanner(
             color = TextSecondary,
           )
         }
-        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-          Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = TextSecondary)
+        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+          Icon(Icons.Rounded.Close, contentDescription = "بستن", tint = TextSecondary, modifier = Modifier.size(16.dp))
         }
       }
-      Spacer(modifier = Modifier.height(6.dp))
+      Spacer(modifier = Modifier.height(3.dp))
       Text(
         text = vein.clinicalNoteFa,
         style = MaterialTheme.typography.bodyMedium,
         color = TextPrimary,
       )
-      Spacer(modifier = Modifier.height(6.dp))
+      Spacer(modifier = Modifier.height(3.dp))
       Text(
         text = "${vein.suitability.labelFa} | سایز پیشنهادی: ${vein.recommendedGauge}",
         style = MaterialTheme.typography.labelMedium,
@@ -575,22 +626,22 @@ private fun CameraPermissionGate(
   onExplore3D: () -> Unit,
 ) {
   Box(
-    modifier = Modifier.fillMaxSize().padding(24.dp),
+    modifier = Modifier.fillMaxSize().padding(18.dp),
     contentAlignment = Alignment.Center,
   ) {
     Surface(
-      shape = RoundedCornerShape(24.dp),
+      shape = RoundedCornerShape(20.dp),
       color = SurgicalSurface,
       border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
       modifier = Modifier.fillMaxWidth(),
     ) {
       Column(
-        modifier = Modifier.padding(24.dp),
+        modifier = Modifier.padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Box(
           modifier =
-            Modifier.size(72.dp)
+            Modifier.size(56.dp)
               .clip(CircleShape)
               .background(BiometricCyan.copy(alpha = 0.14f)),
           contentAlignment = Alignment.Center,
@@ -599,10 +650,10 @@ private fun CameraPermissionGate(
             imageVector = Icons.Rounded.CameraAlt,
             contentDescription = null,
             tint = BiometricCyan,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(28.dp),
           )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
           text = "فعال‌سازی دوربین پشتی برای رگ‌یابی زنده",
           style = MaterialTheme.typography.titleLarge,
@@ -610,34 +661,36 @@ private fun CameraPermissionGate(
           textAlign = TextAlign.Center,
           color = TextPrimary,
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
           text =
-            "برای تشخیص آناتومی دست و ساعد و نمایش پویا و زنده رگ‌ها روی پوست، دسترسی دوربین مورد نیاز است.",
+            "برای تشخیص واقعی دست و ساعد و نمایش پویای عروق روی پوست، دسترسی دوربین مورد نیاز است.",
           style = MaterialTheme.typography.bodyMedium,
           textAlign = TextAlign.Center,
           color = TextSecondary,
         )
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Button(
           onClick = onRequestPermission,
-          modifier = Modifier.fillMaxWidth().height(50.dp).testTag("grant_camera_btn"),
+          modifier = Modifier.fillMaxWidth().height(42.dp).testTag("grant_camera_btn"),
+          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
           colors =
             ButtonDefaults.buttonColors(
               containerColor = BiometricCyan,
               contentColor = ObsidianBg,
             ),
         ) {
-          Text("اجازه دسترسی به دوربین", fontWeight = FontWeight.Bold)
+          Text("اجازه دسترسی به دوربین", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
           onClick = onExplore3D,
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("fallback_3d_btn"),
+          modifier = Modifier.fillMaxWidth().height(40.dp).testTag("fallback_3d_btn"),
+          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
-          Icon(Icons.Rounded.ViewInAr, contentDescription = null, modifier = Modifier.size(18.dp))
-          Spacer(modifier = Modifier.width(8.dp))
-          Text("ورود به مدل سه‌بعدی ۳۶۰ درجه")
+          Icon(Icons.Rounded.ViewInAr, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("ورود به مدل سه‌بعدی ۳۶۰ درجه", style = MaterialTheme.typography.labelLarge)
         }
       }
     }

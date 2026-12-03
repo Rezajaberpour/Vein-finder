@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,14 +86,14 @@ fun VeinOverlayCanvas(
   val labelPaint = remember {
     Paint().apply {
       isAntiAlias = true
-      textSize = 27f
+      textSize = 21f
       typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
   }
   val subLabelPaint = remember {
     Paint().apply {
       isAntiAlias = true
-      textSize = 20f
+      textSize = 15f
       typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
     }
   }
@@ -100,6 +101,14 @@ fun VeinOverlayCanvas(
     Paint().apply {
       isAntiAlias = true
       style = Paint.Style.FILL
+    }
+  }
+  val scanHintPaint = remember {
+    Paint().apply {
+      isAntiAlias = true
+      textSize = 24f
+      textAlign = Paint.Align.CENTER
+      typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
   }
 
@@ -116,8 +125,9 @@ fun VeinOverlayCanvas(
     modifier =
       modifier.fillMaxSize().pointerInput(tracking, settings, showDorsal) {
         detectTapGestures { tapOffset ->
+          if (!tracking.isDetected) return@detectTapGestures
           var bestVein: VeinSegment? = null
-          var bestDist = 64f
+          var bestDist = 60f
           for (pv in latestProjectedVeins) {
             for (pt in pv.points) {
               val d = hypot(pt.x - tapOffset.x, pt.y - tapOffset.y)
@@ -155,7 +165,15 @@ fun VeinOverlayCanvas(
       drawRect(settings.lightingEnvironment.tintOverlay)
     }
 
-    // 3. Computer-Vision vessel ridge enhancement overlay
+    // 3. STRICT GATE: When no real hand/arm is detected, NEVER show veins or serum markers!
+    if (!tracking.isDetected) {
+      drawScanningGuideReticle(w, h, pulse, scanHintPaint)
+      latestProjectedVeins = emptyList()
+      onProjectedVeinsUpdated?.invoke(emptyList(), emptyList())
+      return@Canvas
+    }
+
+    // 4. Computer-Vision vessel ridge enhancement overlay (only when hand confirmed!)
     if (settings.enableCvEnhancement) {
       val vesselBmp = tracking.vesselOverlayBitmap
       if (vesselBmp != null) {
@@ -163,41 +181,19 @@ fun VeinOverlayCanvas(
           image = vesselBmp.asImageBitmap(),
           dstOffset = IntOffset(eyeParallaxOffsetPx.toInt(), 0),
           dstSize = IntSize(w.toInt(), h.toInt()),
-          alpha = (0.35f + settings.prominenceIntensity * 0.45f).coerceIn(0.2f, 0.85f),
+          alpha = (0.38f + settings.prominenceIntensity * 0.45f).coerceIn(0.25f, 0.88f),
         )
       }
     }
 
-    // 4. Determine anchor coordinate transform (either live tracked arm or guided silhouette)
-    val effectiveTracking =
-      if (tracking.isDetected) {
-        tracking
-      } else {
-        HandArmTrackingState(
-          isDetected = false,
-          elbowNormX = 0.50f,
-          elbowNormY = 0.88f,
-          wristNormX = 0.50f,
-          wristNormY = 0.50f,
-          handNormX = 0.50f,
-          handNormY = 0.25f,
-          forearmWidthNorm = 0.25f,
-          axisAngleRad = 0f,
-          bendFactor = 0f,
-          isDorsalView = showDorsal,
-        )
-      }
-
     fun projectPoint(p: Vec3): Offset {
-      // Map normalized 3D coordinates (y: -1..1, x: -0.35..0.35) onto tracked arm spline
-      val ex = effectiveTracking.elbowNormX * w
-      val ey = effectiveTracking.elbowNormY * h
-      val wx = effectiveTracking.wristNormX * w
-      val wy = effectiveTracking.wristNormY * h
-      val hx = effectiveTracking.handNormX * w
-      val hy = effectiveTracking.handNormY * h
+      val ex = tracking.elbowNormX * w
+      val ey = tracking.elbowNormY * h
+      val wx = tracking.wristNormX * w
+      val wy = tracking.wristNormY * h
+      val hx = tracking.handNormX * w
+      val hy = tracking.handNormY * h
 
-      // Parameter t along arm: y=-1 -> elbow, y=-0.12 -> wrist, y=0.58 -> hand
       val baseCenter =
         if (p.y <= -0.12f) {
           val t = ((p.y + 1.0f) / 0.88f).coerceIn(-0.15f, 1f)
@@ -207,14 +203,13 @@ fun VeinOverlayCanvas(
           Offset(wx + (hx - wx) * t, wy + (hy - wy) * t)
         }
 
-      // Dynamic tangent & normal perpendicular to arm segment
       val segDx = if (p.y <= -0.12f) (wx - ex) else (hx - wx)
       val segDy = if (p.y <= -0.12f) (wy - ey) else (hy - wy)
       val segLen = hypot(segDx, segDy).coerceAtLeast(1f)
       val perpX = -segDy / segLen
       val perpY = segDx / segLen
 
-      val armWidthPx = effectiveTracking.forearmWidthNorm * w
+      val armWidthPx = tracking.forearmWidthNorm * w
       val taper =
         when {
           p.y < -0.12f -> 1.12f - ((p.y + 1.0f) / 0.88f) * 0.28f
@@ -223,10 +218,9 @@ fun VeinOverlayCanvas(
         }
 
       val lateralScale = armWidthPx * taper * 1.45f
-      val bendOffset = effectiveTracking.bendFactor * armWidthPx * 0.35f * (1f - p.y * p.y)
+      val bendOffset = tracking.bendFactor * armWidthPx * 0.35f * (1f - p.y * p.y)
       val depthParallax = eyeParallaxOffsetPx * (1f + p.z * 0.65f)
 
-      // Flip X on dorsal vs volar view
       val xSigned = if (showDorsal) p.x else -p.x
       return Offset(
         x = baseCenter.x + perpX * (xSigned * lateralScale + bendOffset) + depthParallax,
@@ -234,40 +228,94 @@ fun VeinOverlayCanvas(
       )
     }
 
-    val overlayAlpha = if (tracking.isDetected) 1.0f else 0.45f
+    // 5. Light-Blue Hand Shadow + Dermal Tissue Texture + Crisp Hand & Finger Linear Contour
+    val clarity = settings.handShadowClarity.coerceIn(0f, 1f)
+    val handSilhouettePath =
+      buildTrackedHandSilhouettePath(
+        tracking = tracking,
+        w = w,
+        h = h,
+        eyeParallaxOffsetPx = eyeParallaxOffsetPx,
+        projectPoint = ::projectPoint,
+      )
 
-    // 5. Subcutaneous translucent skin glow tint when skin transparency is adjusted
-    if (settings.showSkinLayer) {
-      val skinTintAlpha = ((1f - settings.skinTransparency) * 0.32f * overlayAlpha).coerceIn(0f, 0.36f)
-      if (skinTintAlpha > 0.02f) {
-        val wristCenter = projectPoint(Vec3(0f, -0.12f, 0f))
-        val handCenter = projectPoint(Vec3(0f, 0.25f, 0f))
-        val elbowCenter = projectPoint(Vec3(0f, -0.85f, 0f))
-        val skinRadius = effectiveTracking.forearmWidthNorm * w * 0.72f
-        val skinPath = Path().apply {
-          moveTo(elbowCenter.x - skinRadius * 1.1f, elbowCenter.y)
-          lineTo(wristCenter.x - skinRadius * 0.78f, wristCenter.y)
-          lineTo(handCenter.x - skinRadius * 0.92f, handCenter.y)
-          lineTo(handCenter.x + skinRadius * 0.92f, handCenter.y)
-          lineTo(wristCenter.x + skinRadius * 0.78f, wristCenter.y)
-          lineTo(elbowCenter.x + skinRadius * 1.1f, elbowCenter.y)
-          close()
-        }
+    if (settings.showSkinLayer && clarity > 0.02f) {
+      val blueShadowAlpha = (clarity * 0.38f * (1.15f - settings.skinTransparency * 0.45f)).coerceIn(0.05f, 0.48f)
+      val dermalTissueAlpha = (clarity * 0.24f * (1f - settings.skinTransparency * 0.65f)).coerceIn(0.03f, 0.28f)
+
+      clipPath(handSilhouettePath) {
+        // Light-blue soft biometric illumination shadow across the hand & forearm
         drawPath(
-          path = skinPath,
-          color = Color(0xFFD8A58B).copy(alpha = skinTintAlpha),
+          path = handSilhouettePath,
+          brush =
+            Brush.radialGradient(
+              colors =
+                listOf(
+                  Color(0xFF7DD3FC).copy(alpha = blueShadowAlpha),
+                  Color(0xFF0EA5E9).copy(alpha = blueShadowAlpha * 0.62f),
+                  Color(0xFF0369A1).copy(alpha = blueShadowAlpha * 0.28f),
+                ),
+              center = Offset(tracking.wristNormX * w, tracking.wristNormY * h),
+              radius = maxOf(w, h) * 0.55f,
+            ),
+        )
+        // Subtle warm dermal subsurface tint + fine anatomical tissue lines
+        drawPath(
+          path = handSilhouettePath,
+          color = Color(0xFFD9A389).copy(alpha = dermalTissueAlpha),
+        )
+
+        // Micro-anatomical tissue texture grain & wrist/knuckle creases
+        val tissueAlpha = (clarity * 0.22f).coerceIn(0.02f, 0.26f)
+        val wristL = projectPoint(Vec3(-0.20f, -0.12f, 0f))
+        val wristR = projectPoint(Vec3(0.20f, -0.12f, 0f))
+        drawLine(
+          color = Color(0xFFBAE6FD).copy(alpha = tissueAlpha),
+          start = wristL,
+          end = wristR,
+          strokeWidth = 2.2f,
+        )
+        val knuckleL = projectPoint(Vec3(-0.22f, 0.44f, 0f))
+        val knuckleR = projectPoint(Vec3(0.22f, 0.44f, 0f))
+        drawLine(
+          color = Color(0xFFBAE6FD).copy(alpha = tissueAlpha * 0.85f),
+          start = knuckleL,
+          end = knuckleR,
+          strokeWidth = 1.8f,
+          pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
         )
       }
     }
 
-    // 6. Layered Muscle Group Rendering (underneath superficial veins!)
+    // Linear Contour Outline around Hand & Fingers
+    if (settings.showHandContour) {
+      val contourGlowAlpha = (0.28f + clarity * 0.48f).coerceIn(0.2f, 0.78f)
+      val contourLineAlpha = (0.55f + clarity * 0.45f).coerceIn(0.45f, 1.0f)
+      drawPath(
+        path = handSilhouettePath,
+        color = Color(0xFF38BDF8).copy(alpha = contourGlowAlpha),
+        style = Stroke(width = 7.5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+      )
+      drawPath(
+        path = handSilhouettePath,
+        color = Color(0xFFE0F2FE).copy(alpha = contourLineAlpha),
+        style = Stroke(width = 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+      )
+
+      // Also draw crisp anatomical finger boundary curves when ML Kit or PCA provides hand pose
+      if (tracking.contourNorm.size < 16) {
+        drawAnatomicalFingerOutlines(::projectPoint, contourLineAlpha)
+      }
+    }
+
+    // 6. Layered Muscle Group Rendering (underneath superficial veins)
     if (settings.showMuscleLayer) {
       for (muscle in AnatomyCatalog.muscles) {
         val isFrontSide = if (showDorsal) muscle.center3D.z <= 0.05f else muscle.center3D.z >= -0.05f
-        val muscleAlpha = (if (isFrontSide) 0.58f else 0.20f) * overlayAlpha * (0.45f + settings.skinTransparency * 0.55f)
+        val muscleAlpha =
+          (if (isFrontSide) 0.58f else 0.22f) * (0.45f + settings.skinTransparency * 0.55f)
         val baseMuscleColor = Color(muscle.colorHex).copy(alpha = muscleAlpha)
 
-        // Draw muscle spindle fibers
         for (fiber in muscle.fiberPoints3D) {
           val pts = fiber.map { projectPoint(it) }
           if (pts.size >= 2) {
@@ -275,51 +323,50 @@ fun VeinOverlayCanvas(
             drawPath(
               path = fPath,
               color = baseMuscleColor,
-              style = Stroke(width = 14f * settings.veinWidthScale.coerceAtMost(1.5f), cap = StrokeCap.Round),
+              style = Stroke(width = 12f * settings.veinWidthScale.coerceAtMost(1.5f), cap = StrokeCap.Round),
             )
             drawPath(
               path = fPath,
               color = Color(0xFFFFB3BA).copy(alpha = muscleAlpha * 0.35f),
-              style = Stroke(width = 3.5f, cap = StrokeCap.Round),
+              style = Stroke(width = 3f, cap = StrokeCap.Round),
             )
           }
         }
       }
     }
 
-    // 7. Filter veins appropriate for current dorsal/volar view (with translucent back-side depth)
     val baseVeinColor = shiftHue(settings.veinColorPreset.primaryColor, settings.customHueShift)
     val highlightColor = shiftHue(settings.veinColorPreset.highlightColor, settings.customHueShift)
     val shadowTint = settings.veinColorPreset.shadowTint
 
     val projectedList = mutableListOf<ProjectedArVein>()
 
-    // Draw Deep Arteries first (if deep layer active)
+    // 7. Deep Vital Arteries
     if (settings.showDeepVessels) {
       for (vessel in AnatomyCatalog.veins.filter { it.category == VesselCategory.DEEP_ARTERY }) {
         val pts = vessel.points3D.map { projectPoint(it) }
         projectedList.add(ProjectedArVein(vessel, pts))
         val path = buildSmoothPath(pts)
-        val pulseAlpha = (0.55f + 0.35f * sin(pulse * 2f * PI.toFloat())) * overlayAlpha
+        val pulseAlpha = (0.62f + 0.35f * sin(pulse * 2f * PI.toFloat()))
         drawPath(
           path = path,
-          color = ArterialCrimson.copy(alpha = pulseAlpha * 0.35f),
-          style = Stroke(width = 18f * settings.veinWidthScale, cap = StrokeCap.Round),
+          color = ArterialCrimson.copy(alpha = pulseAlpha * 0.38f),
+          style = Stroke(width = 16f * settings.veinWidthScale, cap = StrokeCap.Round),
         )
         drawPath(
           path = path,
           color = ArterialCrimson.copy(alpha = pulseAlpha),
           style =
             Stroke(
-              width = 6.5f * settings.veinWidthScale,
+              width = 6f * settings.veinWidthScale,
               cap = StrokeCap.Round,
-              pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f), pulse * 28f),
+              pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 9f), pulse * 25f),
             ),
         )
       }
     }
 
-    // Draw Superficial Veins
+    // 8. Superficial Veins
     if (settings.showSuperficialVeins) {
       val superficialVeins = AnatomyCatalog.veins.filter { it.category != VesselCategory.DEEP_ARTERY }
       for (vein in superficialVeins) {
@@ -346,18 +393,18 @@ fun VeinOverlayCanvas(
           }
 
         val strokePx =
-          (7.5f * vein.baseWidthWeight * settings.veinWidthScale * (if (isSelected) 1.3f else 1f))
-            .coerceIn(3f, 28f)
-        val lightBoost = (0.65f + settings.lightIntensity * 0.45f) * settings.lightingEnvironment.glowBoost
-        val mainAlpha = (0.82f * sideFactor * emphasisBoost * overlayAlpha * (0.45f + settings.skinTransparency * 0.55f))
-          .coerceIn(0.08f, 0.98f)
+          (7.2f * vein.baseWidthWeight * settings.veinWidthScale * (if (isSelected) 1.3f else 1f))
+            .coerceIn(3f, 26f)
+        val lightBoost = (0.68f + settings.lightIntensity * 0.45f) * settings.lightingEnvironment.glowBoost
+        val mainAlpha =
+          (0.84f * sideFactor * emphasisBoost * (0.45f + settings.skinTransparency * 0.55f))
+            .coerceIn(0.10f, 0.98f)
 
         val path = buildSmoothPath(pts)
 
-        // A. Natural drop shadow (simulates 3D prominence & depth under ambient lighting)
-        val shadowOffset = 4f + settings.prominenceIntensity * 8f
+        val shadowOffset = 4f + settings.prominenceIntensity * 7.5f
         val shadowAlpha =
-          (settings.prominenceIntensity * settings.lightingEnvironment.shadowOpacity * sideFactor * overlayAlpha)
+          (settings.prominenceIntensity * settings.lightingEnvironment.shadowOpacity * sideFactor)
             .coerceIn(0f, 0.85f)
         if (shadowAlpha > 0.03f) {
           val shadowPath = buildSmoothPath(pts.map { Offset(it.x + shadowOffset, it.y + shadowOffset * 1.15f) })
@@ -368,36 +415,32 @@ fun VeinOverlayCanvas(
           )
         }
 
-        // B. Outer subcutaneous glow halo
-        val glowAlpha = (0.28f * lightBoost * sideFactor * emphasisBoost * overlayAlpha).coerceIn(0.02f, 0.6f)
+        val glowAlpha = (0.30f * lightBoost * sideFactor * emphasisBoost).coerceIn(0.02f, 0.62f)
         drawPath(
           path = path,
           color = baseVeinColor.copy(alpha = glowAlpha),
-          style = Stroke(width = strokePx * 2.1f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+          style = Stroke(width = strokePx * 2.0f, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
 
-        // C. Core vessel body
         drawPath(
           path = path,
           color = (if (isSelected) Color.White else baseVeinColor).copy(alpha = mainAlpha),
           style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
 
-        // D. 3D Specular lumen ridge (gives realistic cylindrical prominence!)
-        val ridgeAlpha = (settings.prominenceIntensity * 0.72f * lightBoost * sideFactor * overlayAlpha)
-          .coerceIn(0f, 0.92f)
+        val ridgeAlpha = (settings.prominenceIntensity * 0.74f * lightBoost * sideFactor).coerceIn(0f, 0.92f)
         if (ridgeAlpha > 0.05f) {
           val ridgePath = buildSmoothPath(pts.map { Offset(it.x - strokePx * 0.14f, it.y - strokePx * 0.14f) })
           drawPath(
             path = ridgePath,
             color = highlightColor.copy(alpha = ridgeAlpha),
-            style = Stroke(width = (strokePx * 0.34f).coerceAtLeast(1.5f), cap = StrokeCap.Round),
+            style = Stroke(width = (strokePx * 0.34f).coerceAtLeast(1.4f), cap = StrokeCap.Round),
           )
         }
       }
     }
 
-    // 8. Special IV / Serum Cannulation Target Markers for trainees
+    // 9. Special IV / Serum Cannulation Target Markers (only when hand is confirmed!)
     val projectedSites = mutableListOf<ProjectedArSite>()
     if (settings.showIvMarkers) {
       for (site in AnatomyCatalog.ivTargetSites) {
@@ -416,40 +459,39 @@ fun VeinOverlayCanvas(
             IvSuitability.AVOID -> ArterialCrimson
           }
 
-        val ringRadius = 16f + pulse * 18f
+        val ringRadius = 14f + pulse * 15f
         drawCircle(
-          color = markerColor.copy(alpha = (1f - pulse) * 0.75f * overlayAlpha),
+          color = markerColor.copy(alpha = (1f - pulse) * 0.75f),
           radius = ringRadius,
           center = pt,
-          style = Stroke(width = 3f),
+          style = Stroke(width = 2.6f),
         )
         drawCircle(
-          color = markerColor.copy(alpha = 0.28f * overlayAlpha),
-          radius = 15f,
+          color = markerColor.copy(alpha = 0.28f),
+          radius = 13f,
           center = pt,
         )
         drawCircle(
-          color = markerColor.copy(alpha = 0.95f * overlayAlpha),
-          radius = 6.5f,
+          color = markerColor.copy(alpha = 0.96f),
+          radius = 5.5f,
           center = pt,
         )
-        // Crosshair ticks for IV cannulation alignment
         drawLine(
-          color = Color.White.copy(alpha = 0.85f * overlayAlpha),
-          start = Offset(pt.x - 12f, pt.y),
-          end = Offset(pt.x + 12f, pt.y),
-          strokeWidth = 2f,
+          color = Color.White.copy(alpha = 0.85f),
+          start = Offset(pt.x - 10f, pt.y),
+          end = Offset(pt.x + 10f, pt.y),
+          strokeWidth = 1.8f,
         )
         drawLine(
-          color = Color.White.copy(alpha = 0.85f * overlayAlpha),
-          start = Offset(pt.x, pt.y - 12f),
-          end = Offset(pt.x, pt.y + 12f),
-          strokeWidth = 2f,
+          color = Color.White.copy(alpha = 0.85f),
+          start = Offset(pt.x, pt.y - 10f),
+          end = Offset(pt.x, pt.y + 10f),
+          strokeWidth = 1.8f,
         )
       }
     }
 
-    // 9. Anatomical Nomenclature Callouts (Persian + Latin)
+    // 10. Compact Anatomical Nomenclature Callouts
     if (settings.showAnatomicalLabels && settings.showSuperficialVeins) {
       val labeledVeins =
         projectedList.filter {
@@ -458,50 +500,189 @@ fun VeinOverlayCanvas(
       for ((idx, pv) in labeledVeins.withIndex()) {
         val anchorIdx = pv.vein.labelPointIndex.coerceIn(0, pv.points.lastIndex)
         val anchor = pv.points[anchorIdx]
-        val offsetSide = if (idx % 2 == 0) 42f else -42f
-        val labelCenter = Offset(
-          x = (anchor.x + offsetSide).coerceIn(110f, w - 110f),
-          y = (anchor.y - 18f).coerceIn(50f, h - 50f),
-        )
+        val offsetSide = if (idx % 2 == 0) 40f else -40f
+        val labelCenter =
+          Offset(
+            x = (anchor.x + offsetSide).coerceIn(92f, w - 92f),
+            y = (anchor.y - 16f).coerceIn(48f, h - 48f),
+          )
 
         drawLine(
-          color = Color.White.copy(alpha = 0.65f * overlayAlpha),
+          color = Color.White.copy(alpha = 0.65f),
           start = anchor,
           end = labelCenter,
-          strokeWidth = 2f,
+          strokeWidth = 1.6f,
         )
 
         val text = pv.vein.nameFa
         val latin = pv.vein.nameLatin
-        val textWidth = maxOf(labelPaint.measureText(text), subLabelPaint.measureText(latin)) + 26f
+        val textWidth = maxOf(labelPaint.measureText(text), subLabelPaint.measureText(latin)) + 20f
         val boxLeft = labelCenter.x - textWidth / 2f
-        val boxTop = labelCenter.y - 34f
+        val boxTop = labelCenter.y - 26f
         val boxRight = labelCenter.x + textWidth / 2f
-        val boxBottom = labelCenter.y + 22f
+        val boxBottom = labelCenter.y + 18f
 
-        badgePaint.color = android.graphics.Color.argb((195 * overlayAlpha).toInt(), 8, 17, 26)
+        badgePaint.color = android.graphics.Color.argb(198, 8, 17, 26)
         drawContext.canvas.nativeCanvas.drawRoundRect(
           boxLeft,
           boxTop,
           boxRight,
           boxBottom,
-          14f,
-          14f,
+          10f,
+          10f,
           badgePaint,
         )
 
-        labelPaint.color = baseVeinColor.copy(alpha = overlayAlpha).toArgb()
+        labelPaint.color =
+          (if (pv.vein.category == VesselCategory.DEEP_ARTERY) ArterialCrimson else baseVeinColor).toArgb()
         labelPaint.textAlign = Paint.Align.CENTER
-        drawContext.canvas.nativeCanvas.drawText(text, labelCenter.x, labelCenter.y - 6f, labelPaint)
+        drawContext.canvas.nativeCanvas.drawText(text, labelCenter.x, labelCenter.y - 4f, labelPaint)
 
-        subLabelPaint.color = Color(0xFFB7D1E2).copy(alpha = overlayAlpha).toArgb()
+        subLabelPaint.color = Color(0xFFB7D1E2).toArgb()
         subLabelPaint.textAlign = Paint.Align.CENTER
-        drawContext.canvas.nativeCanvas.drawText(latin, labelCenter.x, labelCenter.y + 15f, subLabelPaint)
+        drawContext.canvas.nativeCanvas.drawText(latin, labelCenter.x, labelCenter.y + 12f, subLabelPaint)
       }
     }
 
     latestProjectedVeins = projectedList
     onProjectedVeinsUpdated?.invoke(projectedList, projectedSites)
+  }
+}
+
+private fun DrawScope.drawScanningGuideReticle(
+  w: Float,
+  h: Float,
+  pulse: Float,
+  hintPaint: Paint,
+) {
+  val boxW = w * 0.62f
+  val boxH = h * 0.48f
+  val left = (w - boxW) * 0.5f
+  val top = (h - boxH) * 0.5f
+  val right = left + boxW
+  val bottom = top + boxH
+  val corner = 34f
+  val alpha = 0.42f + 0.25f * sin(pulse * 2f * PI.toFloat())
+  val color = BiometricCyan.copy(alpha = alpha)
+
+  // Four clean optical corner brackets
+  drawLine(color, Offset(left, top), Offset(left + corner, top), strokeWidth = 3f, cap = StrokeCap.Round)
+  drawLine(color, Offset(left, top), Offset(left, top + corner), strokeWidth = 3f, cap = StrokeCap.Round)
+
+  drawLine(color, Offset(right, top), Offset(right - corner, top), strokeWidth = 3f, cap = StrokeCap.Round)
+  drawLine(color, Offset(right, top), Offset(right, top + corner), strokeWidth = 3f, cap = StrokeCap.Round)
+
+  drawLine(color, Offset(left, bottom), Offset(left + corner, bottom), strokeWidth = 3f, cap = StrokeCap.Round)
+  drawLine(color, Offset(left, bottom), Offset(left, bottom - corner), strokeWidth = 3f, cap = StrokeCap.Round)
+
+  drawLine(color, Offset(right, bottom), Offset(right - corner, bottom), strokeWidth = 3f, cap = StrokeCap.Round)
+  drawLine(color, Offset(right, bottom), Offset(right, bottom - corner), strokeWidth = 3f, cap = StrokeCap.Round)
+
+  // Subtle scanning beam
+  val scanY = top + boxH * pulse
+  drawLine(
+    brush =
+      Brush.horizontalGradient(
+        listOf(Color.Transparent, BiometricCyan.copy(alpha = 0.45f), Color.Transparent)
+      ),
+    start = Offset(left + 12f, scanY),
+    end = Offset(right - 12f, scanY),
+    strokeWidth = 2.5f,
+  )
+
+  hintPaint.color = android.graphics.Color.argb(200, 178, 240, 255)
+  drawContext.canvas.nativeCanvas.drawText(
+    "دست یا ساعد را در کادر قرار دهید",
+    w * 0.5f,
+    bottom + 36f,
+    hintPaint,
+  )
+}
+
+private fun buildTrackedHandSilhouettePath(
+  tracking: HandArmTrackingState,
+  w: Float,
+  h: Float,
+  eyeParallaxOffsetPx: Float,
+  projectPoint: (Vec3) -> Offset,
+): Path {
+  if (tracking.contourNorm.size >= 16) {
+    val pts =
+      tracking.contourNorm.map { (nx, ny) ->
+        Offset(nx * w + eyeParallaxOffsetPx, ny * h)
+      }
+    val path = Path()
+    val firstMid = Offset((pts.last().x + pts.first().x) * 0.5f, (pts.last().y + pts.first().y) * 0.5f)
+    path.moveTo(firstMid.x, firstMid.y)
+    for (i in pts.indices) {
+      val cur = pts[i]
+      val next = pts[(i + 1) % pts.size]
+      val mid = Offset((cur.x + next.x) * 0.5f, (cur.y + next.y) * 0.5f)
+      path.quadraticTo(cur.x, cur.y, mid.x, mid.y)
+    }
+    path.close()
+    return path
+  }
+
+  // Fallback anatomical 5-finger + palm + wrist + forearm closed contour
+  val outlineModel =
+    listOf(
+      Vec3(-0.30f, -0.96f, 0f),
+      Vec3(-0.24f, -0.52f, 0f),
+      Vec3(-0.19f, -0.12f, 0f),
+      Vec3(-0.25f, 0.10f, 0f),
+      Vec3(-0.39f, 0.34f, 0f),
+      Vec3(-0.42f, 0.52f, 0f), // Thumb tip
+      Vec3(-0.32f, 0.42f, 0f),
+      Vec3(-0.24f, 0.46f, 0f),
+      Vec3(-0.22f, 0.88f, 0f), // Index tip
+      Vec3(-0.14f, 0.88f, 0f),
+      Vec3(-0.12f, 0.52f, 0f),
+      Vec3(-0.09f, 0.96f, 0f), // Middle tip
+      Vec3(-0.01f, 0.96f, 0f),
+      Vec3(0.02f, 0.51f, 0f),
+      Vec3(0.05f, 0.89f, 0f), // Ring tip
+      Vec3(0.13f, 0.88f, 0f),
+      Vec3(0.14f, 0.48f, 0f),
+      Vec3(0.19f, 0.77f, 0f), // Pinky tip
+      Vec3(0.26f, 0.74f, 0f),
+      Vec3(0.24f, 0.30f, 0f),
+      Vec3(0.20f, -0.12f, 0f),
+      Vec3(0.24f, -0.52f, 0f),
+      Vec3(0.30f, -0.96f, 0f),
+    )
+  val pts = outlineModel.map(projectPoint)
+  val path = Path()
+  path.moveTo(pts.first().x, pts.first().y)
+  for (i in 1 until pts.size) {
+    val prev = pts[i - 1]
+    val cur = pts[i]
+    val mid = Offset((prev.x + cur.x) * 0.5f, (prev.y + cur.y) * 0.5f)
+    path.quadraticTo(prev.x, prev.y, mid.x, mid.y)
+  }
+  path.close()
+  return path
+}
+
+private fun DrawScope.drawAnatomicalFingerOutlines(
+  projectPoint: (Vec3) -> Offset,
+  alpha: Float,
+) {
+  val fingers =
+    listOf(
+      listOf(Vec3(-0.24f, 0.14f, 0f), Vec3(-0.36f, 0.34f, 0f), Vec3(-0.40f, 0.50f, 0f)),
+      listOf(Vec3(-0.18f, 0.46f, 0f), Vec3(-0.18f, 0.68f, 0f), Vec3(-0.18f, 0.88f, 0f)),
+      listOf(Vec3(-0.05f, 0.50f, 0f), Vec3(-0.05f, 0.74f, 0f), Vec3(-0.05f, 0.95f, 0f)),
+      listOf(Vec3(0.08f, 0.48f, 0f), Vec3(0.08f, 0.70f, 0f), Vec3(0.09f, 0.88f, 0f)),
+      listOf(Vec3(0.20f, 0.44f, 0f), Vec3(0.21f, 0.61f, 0f), Vec3(0.22f, 0.76f, 0f)),
+    )
+  for (f in fingers) {
+    val pts = f.map(projectPoint)
+    drawPath(
+      path = buildSmoothPath(pts),
+      color = Color(0xFFBAE6FD).copy(alpha = alpha * 0.65f),
+      style = Stroke(width = 2.0f, cap = StrokeCap.Round),
+    )
   }
 }
 

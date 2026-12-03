@@ -263,6 +263,15 @@ fun ControlDeckPanel(
       )
 
       LabeledSlider(
+        title = "وضوح سایه آبی و بافت دست",
+        valueText = "${(settings.handShadowClarity * 100).roundToInt()}%",
+        value = settings.handShadowClarity,
+        range = 0f..1f,
+        testTag = "slider_hand_clarity",
+        onValueChange = { v -> onUpdateSettings { it.copy(handShadowClarity = v) } },
+      )
+
+      LabeledSlider(
         title = "شفافیت پوست",
         valueText = "${(settings.skinTransparency * 100).roundToInt()}%",
         value = settings.skinTransparency,
@@ -312,9 +321,17 @@ fun ControlDeckPanel(
         }
       }
 
-      HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = BorderSubtle)
+      HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = BorderSubtle)
 
       // Section 4: Educational & Clinical Toggles
+      ToggleRow(
+        icon = Icons.Rounded.Layers,
+        title = "لایه خطی دور دست و انگشتان",
+        subtitle = "نمایش واضح کادر خطی اطراف دست و انگشتان",
+        checked = settings.showHandContour,
+        testTag = "toggle_hand_contour",
+        onCheckedChange = { c -> onUpdateSettings { it.copy(showHandContour = c) } },
+      )
       ToggleRow(
         icon = Icons.Rounded.AutoAwesome,
         title = "وضوح بیشتر سیاهرگ‌های رگ‌گیری",
@@ -349,7 +366,7 @@ fun ControlDeckPanel(
           onCheckedChange = { c -> onUpdateSettings { it.copy(enableCvEnhancement = c) } },
         )
       }
-      Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(10.dp))
     }
   }
 }
