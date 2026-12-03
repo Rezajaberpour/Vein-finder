@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">رگ‌بین</string>
+    <string name="app_subtitle">شبیه‌ساز هوشمند عروق و آموزش تزریق</string>
+    <string name="nav_ar_camera">دوربین AR</string>
+    <string name="nav_3d_anatomy">آناتومی ۳۶۰°</string>
+    <string name="nav_vr_headset">عینک VR</string>
+    <string name="nav_iv_training">آموزش سرم</string>
+    <string name="camera_permission_title">دسترسی به دوربین پشتی</string>
+    <string name="camera_permission_desc">برای تشخیص زنده دست و ساعد و شبیه‌سازی عروق روی تصویر دوربین، دسترسی به دوربین مورد نیاز است.</string>
+    <string name="grant_camera_permission">فعال‌سازی دوربین</string>
+    <string name="layers_anatomy_title">لایه‌های آناتومیک</string>
+    <string name="syringe_simulator_title">شبیه‌ساز سرنگ مجازی</string>
+    <string name="iv_markers_title">نشانگرهای اتصال سرم</string>
+    <string name="vein_emphasis_title">تمرکز آموزشی سیاهرگ</string>
+</resources>

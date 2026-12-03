@@ -1,0 +1,6 @@
+{
+  "name": "رگ‌بین",
+  "description": "شبیه‌ساز هوشمند آناتومی و رگ‌های دست و ساعد با واقعیت افزوده، سه‌بعدی ۳۶۰ درجه، عینک واقعیت مجازی و آموزش تزریق سرم",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
